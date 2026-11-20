@@ -2,21 +2,7 @@ import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import * as coreApi from "../../src/index.mjs"
-
-export interface Track {
-  id: string
-  title: string
-  artist: string
-  album?: string
-  genre?: string
-  duration?: number
-}
-
-type CatalogEntry = Track & { file?: string }
-type Search = (input: { text: string; signal?: AbortSignal }) => Promise<{
-  results: Track[]
-  warnings: string[]
-}>
+import type { CatalogEntry, CatalogSource, CatalogState, MusicCore, MusicCoreApi, Track } from "./types/core"
 
 function isEntry(value: unknown): value is CatalogEntry {
   if (!value || typeof value !== "object") return false
@@ -26,15 +12,7 @@ function isEntry(value: unknown): value is CatalogEntry {
     && (entry.duration === undefined || (typeof entry.duration === "number" && Number.isFinite(entry.duration) && entry.duration >= 0))
 }
 
-// Music Core is JavaScript. Describe the catalog methods that this client uses.
-interface LocalTracks {
-  search(input: { query: string; limit: number; signal: AbortSignal }): { tracks: Track[] }
-}
-
-const { createLocalTracks, createSearch } = coreApi as unknown as {
-  createLocalTracks(entries: CatalogEntry[], options?: { root: string }): LocalTracks
-  createSearch(options: { tracks: LocalTracks }): Search
-}
+const { createLocalTracks, createSearch } = coreApi as unknown as MusicCoreApi
 
 // Keep terminal output on a single line and remove embedded control sequences.
 export function singleLine(value: string): string {
@@ -45,12 +23,17 @@ export function errorMessage(error: unknown): string {
   return singleLine(error instanceof Error ? error.message : String(error))
 }
 
-export async function loadMusicCore(catalogOption?: string) {
-  const configuredPath = catalogOption ?? process.env.OBORO_MUSIC_CATALOG
+export function loadMusicCore(catalogOption?: string): Promise<MusicCore> {
+  const environmentPath = process.env.OBORO_MUSIC_CATALOG
+  const source = catalogOption !== undefined ? "argument" : environmentPath !== undefined ? "environment" : "default"
   const configDirectory = process.env.XDG_CONFIG_HOME || join(homedir(), ".config")
-  const path = resolve(configuredPath ?? join(configDirectory, "oboro-music", "catalog.json"))
+  const path = resolve(catalogOption ?? environmentPath ?? join(configDirectory, "oboro-music", "catalog.json"))
+  return loadCatalog(path, source)
+}
+
+async function loadCatalog(path: string, source: CatalogSource): Promise<MusicCore> {
   let library: Track[] = []
-  let catalog: "ready" | "missing" | "error" = "missing"
+  let catalog: CatalogState = "missing"
   let error: string | undefined
   let tracks = createLocalTracks([])
 
@@ -64,7 +47,7 @@ export async function loadMusicCore(catalogOption?: string) {
     catalog = "ready"
   } catch (cause) {
     const missing = typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT"
-    if (configuredPath !== undefined || !missing) {
+    if (source !== "default" || !missing) {
       catalog = "error"
       error = cause instanceof SyntaxError ? "The catalog contains invalid JSON." : errorMessage(cause)
     }
@@ -74,13 +57,13 @@ export async function loadMusicCore(catalogOption?: string) {
   return {
     catalog,
     path,
+    source,
     error,
     library,
     search,
     async filter(query: string, signal: AbortSignal): Promise<Track[]> {
       return tracks.search({ query, limit: library.length, signal }).tracks
     },
+    reload: () => loadCatalog(path, source),
   }
 }
-
-export type MusicCore = Awaited<ReturnType<typeof loadMusicCore>>
