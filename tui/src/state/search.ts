@@ -40,7 +40,8 @@ export function createSearchState(core: Accessor<MusicCore>) {
   }
 
   async function run(page: SearchTab, query: string, resetSelection: () => void) {
-    if (!query || core().catalog !== "ready") {
+    const allowOnline = page === "Discovery" && core().discovery.settings.listenBrainz
+    if (!query || (!allowOnline && core().catalog !== "ready")) {
       setViews(page, emptyResults())
       resetSelection()
       return
@@ -93,13 +94,13 @@ export function searchTableLabel(core: MusicCore, page: SearchTab, view: SearchV
   if (options.pending) return "Searching Music Core…"
 
   if (view.notice) return view.notice
-  if (core.error) return core.error
-
-  if (core.catalog === "missing") return "Load a catalog with --catalog <file>."
-  if (!core.library.length) return "This catalog is empty."
-
   if (view.results?.length === 0) return "No matches. Try another query."
   if (view.submitted) return `${matchCount(options.count)} · ${singleLine(view.submitted)}`
+
+  const online = page === "Discovery" && core.discovery.settings.listenBrainz
+  if (core.error && !online) return core.error
+  if (online && !core.library.length) return 'Try "ambient" or "jazz" with ListenBrainz.'
+  if (!core.library.length) return "No tracks yet."
 
   return page === "Library" ? options.catalogStatus : "Search by title, artist, album or genre."
 }

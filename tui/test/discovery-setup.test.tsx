@@ -1,0 +1,111 @@
+import { expect, spyOn, test } from "bun:test"
+import { chmod, copyFile } from "node:fs/promises"
+import { join } from "node:path"
+import { testRender } from "@opentui/solid"
+import { loadMusicCore } from "../src/core"
+import { App } from "../src/tui"
+import { waitForUpdate, withCleanConfig } from "../test-support/app"
+
+test("ListenBrainz can be verified, enabled and searched before connecting music", async () => {
+  const recording = "00000000-0000-0000-0000-000000000001"
+  async function fetchRecording(input: Parameters<typeof fetch>[0]) {
+    const url = new URL(String(input))
+    expect(url.origin).toBe("https://api.listenbrainz.org")
+
+    if (url.pathname.endsWith("/tags")) {
+      expect(url.searchParams.get("tag")).toBe("ambient")
+
+      return Response.json([{ recording_mbid: recording }])
+    }
+
+    expect(url.pathname).toBe("/1/metadata/recording/")
+
+    return Response.json({ [recording]: { recording: { name: "Distant Signal" }, artist: { name: "Synth Lab" } } })
+  }
+
+  const requests = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(fetchRecording, { preconnect: fetch.preconnect }),
+  )
+
+  try {
+    await withCleanConfig(async () => {
+      const core = await loadMusicCore()
+      await using ui = await testRender(() => <App core={core} />, { width: 80, height: 16 })
+
+      ui.mockInput.pressKey("5")
+      await ui.waitForFrame((frame) => frame.includes("ListenBrainz · Off") && frame.includes("Local tracks · No catalog yet"))
+      expect(requests).not.toHaveBeenCalled()
+
+      ui.mockInput.pressKey("t")
+      await waitForUpdate(ui, "Connected · 1 sample match")
+      ui.mockInput.pressKey("l")
+      await waitForUpdate(ui, "ListenBrainz · Enabled")
+
+      ui.mockInput.pressKey("1")
+      await ui.waitForFrame((frame) => frame.includes('Try "ambient" or "jazz"'))
+      ui.mockInput.pressKey("/")
+      await ui.mockInput.typeText("ambient")
+      ui.mockInput.pressEnter()
+      await waitForUpdate(ui, "Distant Signal")
+
+      ui.mockInput.pressKey("2")
+      await ui.waitForFrame((frame) => frame.includes("Filter library") && frame.includes("No tracks yet."))
+
+      const reopened = await loadMusicCore()
+      expect(reopened.catalog).toBe("missing")
+      expect(reopened.discovery.settings.listenBrainz).toBe(true)
+      const connected = await reopened.addTrack({ title: "Local Drone", artist: "Aster", genre: "ambient" })
+      const results = await connected.search({ text: "ambient" })
+      expect(results.results.map(({ title }) => title).sort()).toEqual(["Distant Signal", "Local Drone"])
+    })
+  } finally {
+    requests.mockRestore()
+  }
+})
+
+test.skipIf(process.platform === "win32")("model setup works without a catalog and takes effect after adding audio", async () => {
+  await withCleanConfig(async (directory) => {
+    const core = await loadMusicCore()
+    const interpreter = join(directory, "fixture-analyzer")
+    const cache = join(directory, "weights")
+    await copyFile(new URL("../test-support/analyzer.mjs", import.meta.url), interpreter)
+    await chmod(interpreter, 0o700)
+
+    await using ui = await testRender(() => <App core={core} />, { width: 100, height: 22 })
+    ui.mockInput.pressKey("4")
+    await ui.waitForFrame((frame) => frame.includes("u Music-CLAP") && frame.includes("c CLAP"))
+    ui.mockInput.pressKey("u")
+    await waitForUpdate(ui, "Mode · Music-CLAP")
+    ui.mockInput.pressKey("d")
+    await waitForUpdate(ui, "Depth · deep")
+    ui.mockInput.pressKey("e")
+    await ui.waitForFrame((frame) => frame.includes("Save runtime"))
+    await ui.mockInput.typeText(interpreter)
+    ui.mockInput.pressTab()
+    await ui.mockInput.typeText(cache)
+    ui.mockInput.pressEnter()
+    await waitForUpdate(ui, "e Audio runtime")
+
+    ui.mockInput.pressKey("p")
+    await waitForUpdate(ui, "Music-CLAP weights ready")
+    ui.mockInput.pressKey("v")
+    await waitForUpdate(ui, "Model loaded · FFmpeg and ffprobe available")
+
+    const reopened = await loadMusicCore()
+    expect(reopened.catalog).toBe("missing")
+    expect(reopened.discovery.settings).toMatchObject({ model: "music-clap", depth: "deep", python: interpreter, modelCache: cache })
+
+    const audio = join(directory, "local.wav")
+    await Bun.write(audio, "Test audio bytes")
+    const connected = await reopened.addTrack({ title: "Night Field", artist: "Aster", file: audio })
+
+    try {
+      const search = await connected.search({ text: "ambient" })
+      expect(search.model).toBe("music-clap")
+      expect(search.stats.analyzedCount).toBe(1)
+      expect(search.results[0]).toMatchObject({ title: "Night Field", matchType: "audio" })
+    } finally {
+      await connected.close()
+    }
+  })
+})

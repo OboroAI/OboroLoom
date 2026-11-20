@@ -3,6 +3,7 @@ import { render } from "@opentui/solid"
 import { For, Match, Show, Switch } from "solid-js"
 import { InfoPane } from "./components/InfoPane"
 import { SearchPane } from "./components/SearchPane"
+import { SetupEditor } from "./components/SetupEditor"
 import { TabBar } from "./components/TabBar"
 import { TrackDetails } from "./components/TrackDetails"
 import { Button, Line } from "./components/controls"
@@ -19,13 +20,17 @@ export function App(props: AppProps) {
       <box height={1} flexShrink={0} paddingX={1} flexDirection="row">
         <Line color={colors.accent} grow><strong>oboro music</strong></Line>
         <Show when={state.layout.showHeaderStatus()}>
-          <Line color={colors.muted}>Music Core · {state.info.catalogStatus()}</Line>
+          <Line color={colors.muted}>Music Core · Ready</Line>
         </Show>
       </box>
 
       <TabBar state={state} />
 
       <Switch>
+        <Match when={state.setupEditor.isOpen()}>
+          <SetupEditor editor={state.setupEditor} />
+        </Match>
+
         <Match when={state.overlay() === "help"}>
           <scrollbox flexGrow={1} minHeight={0} paddingX={1}>
             <Line color={colors.accent}><strong>Keyboard shortcuts</strong></Line>

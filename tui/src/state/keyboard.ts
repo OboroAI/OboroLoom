@@ -2,6 +2,30 @@ import { useKeyboard } from "@opentui/solid"
 import { tabs } from "../constants/tui"
 import type { KeyboardActions } from "../types/tui"
 
+function handleCatalogShortcut(name: string, actions: KeyboardActions) {
+  const tab = actions.tab()
+  if (name === "a" && (tab === "Settings" || tab === "Library")) {
+    actions.openAddTrack()
+    return true
+  }
+
+  if (tab !== "Settings") return false
+
+  switch (name) {
+    case "c":
+      actions.openConnectCatalog()
+      return true
+    case "d":
+      actions.resetCatalog()
+      return true
+    case "r":
+      void actions.reloadCatalog()
+      return true
+    default:
+      return false
+  }
+}
+
 export function useTuiKeyboard(actions: KeyboardActions) {
   useKeyboard((key) => {
     const { name } = key
@@ -20,11 +44,15 @@ export function useTuiKeyboard(actions: KeyboardActions) {
 
     if (name === "tab") {
       key.preventDefault()
-      actions.cycle(key.shift ? -1 : 1)
+      const offset = key.shift ? -1 : 1
+
+      if (actions.setupEditor.isOpen()) actions.setupEditor.cycleField(offset)
+      else actions.cycle(offset)
+
       return
     }
 
-    if (actions.editing() || key.ctrl || key.meta || key.super) return
+    if (actions.setupEditor.isOpen() || actions.editing() || key.ctrl || key.meta || key.super) return
 
     if (name === "q") {
       actions.quit()
@@ -55,11 +83,10 @@ export function useTuiKeyboard(actions: KeyboardActions) {
 
     if (actions.overlay()) return
 
-    if (actions.tab() === "Settings" && name === "r") {
-      void actions.reloadCatalog()
+    if (handleCatalogShortcut(name, actions) || actions.setupShortcut(name)) {
+      key.preventDefault()
       return
     }
-
     if (!actions.searchTab()) return
 
     switch (name) {

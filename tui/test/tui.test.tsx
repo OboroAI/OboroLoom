@@ -1,24 +1,20 @@
 import { expect, test } from "bun:test"
-import { mkdtemp, rm } from "node:fs/promises"
-import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { testRender } from "@opentui/solid"
 import { loadMusicCore } from "../src/core"
 import { App } from "../src/tui"
 import type { SearchResponse, Track } from "../src/types/core"
+import { withCleanConfig } from "../test-support/app"
 
 const firstTrack = { id: "1", title: "Evening Radial", artist: "Aster", genre: "ambient", duration: 200 }
 const secondTrack = { id: "2", title: "Glass Skylight", artist: "Quarry", genre: "jazz" }
 
 async function withCatalog(entries: Track[], run: (path: string) => Promise<void>) {
-  const directory = await mkdtemp(join(tmpdir(), "oboro-tui-"))
-  try {
+  await withCleanConfig(async (directory) => {
     const path = join(directory, "catalog.json")
     await Bun.write(path, JSON.stringify(entries))
     await run(path)
-  } finally {
-    await rm(directory, { recursive: true, force: true })
-  }
+  })
 }
 
 test("keyboard search uses Music Core and keeps typed shortcuts in the input", async () => {
@@ -125,7 +121,9 @@ test("mouse navigation and the track list work in narrow and resized terminal wi
     await ui.waitForFrame((frame) => frame.includes("Archive 07") && !frame.includes("Archive 00"))
 
     ui.mockInput.pressKey("6")
-    await ui.waitForFrame((frame) => frame.includes("Catalog") && frame.includes("catalog.json"))
+    await ui.waitForFrame((frame) => frame.includes("Catalog") && frame.includes("Connect catalog"))
+    ui.mockInput.pressKey("END")
+    await ui.waitForFrame((frame) => frame.includes("catalog.json"))
   })
 })
 
@@ -200,6 +198,6 @@ test("catalog reload propagates disk errors and replaces tracks and search stati
     expect(library).not.toContain("Evening Radial")
 
     ui.mockInput.pressKey("4")
-    await ui.waitForFrame((frame) => frame.includes("ranking statistics"))
+    await ui.waitForFrame((frame) => frame.includes("Mode · Catalog metadata") && !frame.includes("Last search"))
   })
 })

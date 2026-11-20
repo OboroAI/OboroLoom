@@ -11,7 +11,13 @@ export function Line(props: LineProps) {
 export function Button(props: ButtonProps) {
   return <box backgroundColor={props.active ? colors.accent : colors.panel} height={1}
     width={props.width} paddingX={1} flexShrink={0} overflow="hidden"
-    onMouseDown={onLeftClick(() => props.action())}>
+    onMouseDown={onLeftClick(() => props.action(), true)}>
     <Line color={props.active ? colors.background : colors.muted}>{props.label}</Line>
+  </box>
+}
+
+export function Action(props: ButtonProps) {
+  return <box flexDirection="row" height={1} flexShrink={0}>
+    <Button {...props} />
   </box>
 }

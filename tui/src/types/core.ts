@@ -1,3 +1,8 @@
+import type {
+  AcousticModel, CandidateProvider, CandidateRequest, CandidateResponse, DiscoveryConfiguration,
+  DiscoverySettings, LocalAnalyzer, ProviderStatus, SearchDepth,
+} from "./discovery"
+
 export interface Track {
   id: string
   title: string
@@ -5,11 +10,13 @@ export interface Track {
   album?: string
   genre?: string
   duration?: number
+  candidateSources?: string[]
 }
 
 export type CatalogEntry = Track & { file?: string }
+export type NewTrack = Omit<CatalogEntry, "id">
 
-export type CatalogSource = "argument" | "environment" | "default"
+export type CatalogSource = "argument" | "environment" | "settings" | "default"
 export type CatalogState = "ready" | "missing" | "error"
 
 export interface SearchResponse {
@@ -17,25 +24,32 @@ export interface SearchResponse {
   model?: string
   stats: { candidateCount: number; analyzedCount: number; failedCount: number }
   warnings: string[]
-  providers: { name: string; enabled: boolean }[]
+  providers: ProviderStatus[]
 }
 
-export type Search = (input: { text: string; signal?: AbortSignal }) => Promise<SearchResponse>
+export type Search = (input: { text: string; signal?: AbortSignal; model?: AcousticModel; depth?: SearchDepth }) => Promise<SearchResponse>
 
-export interface LocalTracks {
-  search(input: { query: string; limit: number; signal: AbortSignal }): { tracks: Track[] }
+export interface LocalTracks extends CandidateProvider {
+  search(input: CandidateRequest): CandidateResponse
+  readAudio(track: Track, options: { signal?: AbortSignal }): Promise<Buffer | null>
 }
 
 export interface LoadedCatalog {
   catalog: CatalogState
   library: Track[]
   tracks: LocalTracks
+  hasAudio: boolean
   error?: string
 }
 
 export interface MusicCoreApi {
   createLocalTracks(entries: CatalogEntry[], options?: { root: string }): LocalTracks
-  createSearch(options: { tracks: LocalTracks }): Search
+  createSearch(options: {
+    tracks: LocalTracks
+    providers: CandidateProvider
+    analyzer?: LocalAnalyzer
+    getCandidateAudio?: LocalTracks["readAudio"]
+  }): Search
 }
 
 export interface MusicCore {
@@ -43,9 +57,15 @@ export interface MusicCore {
   path: string
   source: CatalogSource
   error?: string
+  settingsError?: string
   library: Track[]
+  hasAudio: boolean
+  discovery: DiscoveryConfiguration
 
   search: Search
   filter(query: string, signal: AbortSignal): Promise<Track[]>
   reload(): Promise<MusicCore>
+  addTrack(track: NewTrack): Promise<MusicCore>
+  configure(settings: Partial<DiscoverySettings>): Promise<MusicCore>
+  close(): Promise<void>
 }

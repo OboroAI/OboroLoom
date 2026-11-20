@@ -19,8 +19,10 @@ function printStatus(core: MusicCore, json: boolean | undefined) {
 }
 
 async function printSearch(core: MusicCore, query: string, json: boolean | undefined) {
-  if (core.error) throw new Error(core.error)
-  if (core.catalog === "missing") throw new Error("Set up a catalog with --catalog <file> or OBORO_MUSIC_CATALOG.")
+  if (!core.discovery.settings.listenBrainz) {
+    if (core.error) throw new Error(core.error)
+    if (core.catalog === "missing") throw new Error("Add a catalog in Settings or enable ListenBrainz in Providers.")
+  }
 
   const response = await core.search({ text: query })
 
@@ -81,7 +83,11 @@ async function main() {
     return
   }
 
-  await printSearch(core, query, values.json)
+  try {
+    await printSearch(core, query, values.json)
+  } finally {
+    await core.close()
+  }
 }
 
 try {

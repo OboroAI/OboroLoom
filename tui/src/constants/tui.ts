@@ -36,15 +36,23 @@ export const layout = {
 
 export const shortcuts = [
   ["1–6", "Open a tab"], ["Tab / Shift+Tab", "Switch tabs"],
-  ["← / →", "Switch tabs outside search"], ["/", "Focus search"],
+  ["← / →", "Switch tabs outside text fields"], ["/", "Focus search"],
   ["Enter", "Search or open track details"], ["↑ / ↓   j / k", "Select a track"],
   ["PgUp / PgDn", "Move by a page"], ["r in Settings", "Reload the catalog"],
-  ["Esc", "Leave search, close details or cancel a search"],
+  ["c in Settings", "Connect a JSON catalog"], ["a in Library or Settings", "Add a track"],
+  ["d in Settings", "Use the default catalog"],
+  ["l / t in Providers", "Toggle or test ListenBrainz"],
+  ["m / c / u in Model", "Select metadata, CLAP or Music-CLAP"],
+  ["d / e in Model", "Change search depth or edit audio runtime"],
+  ["p / v / t in Model", "Download model weights, check model or download Russian weights"],
+  ["Tab / Shift+Tab in forms", "Switch fields"], ["Enter in forms", "Save"],
+  ["Esc", "Close the current view or cancel a search"],
   ["?", "Show shortcuts"], ["q / Ctrl+C", "Quit"],
 ]
 
 export const catalogSourceLabels = {
   argument: "--catalog",
   environment: "OBORO_MUSIC_CATALOG",
+  settings: "TUI settings",
   default: "Default path",
 }

@@ -1,10 +1,17 @@
+import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
-import { homedir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { dirname, resolve } from "node:path"
 import * as coreApi from "../../src/index.mjs"
+import {
+  clearCatalogPathSetting, defaultCatalogPath, isMissingFile, readCatalogPathSetting, resolveEnteredPath,
+  saveCatalogPathSetting, updateCatalogFile,
+} from "./catalog-files"
 import { optionalCatalogFields, requiredCatalogFields } from "./constants/catalog"
+import { createDiscovery } from "./discovery"
+import { loadDiscoverySettings, saveDiscoverySettings } from "./discovery-settings"
 import { errorMessage } from "./format"
-import type { CatalogEntry, CatalogSource, LoadedCatalog, MusicCore, MusicCoreApi, Track } from "./types/core"
+import type { CatalogEntry, CatalogSource, LoadedCatalog, MusicCore, MusicCoreApi, NewTrack, Track } from "./types/core"
+import type { DiscoveryConfiguration } from "./types/discovery"
 
 function isCatalogEntry(value: unknown): value is CatalogEntry {
   if (!value || typeof value !== "object") return false
@@ -19,57 +26,111 @@ function isCatalogEntry(value: unknown): value is CatalogEntry {
     && optionalCatalogFields.every((key) => entry[key] === undefined || typeof entry[key] === "string")
 }
 
-const { createLocalTracks, createSearch } = coreApi as unknown as MusicCoreApi
+const { createLocalTracks } = coreApi as unknown as MusicCoreApi
 
-export function loadMusicCore(catalogOption?: string): Promise<MusicCore> {
-  if (catalogOption !== undefined) return loadCatalog(resolve(catalogOption), "argument")
+export async function loadMusicCore(catalogOption?: string): Promise<MusicCore> {
+  const discovery = await loadDiscoverySettings()
+  if (catalogOption !== undefined) return loadCatalog(resolve(catalogOption), "argument", discovery)
 
   const environmentPath = process.env.OBORO_MUSIC_CATALOG
-  if (environmentPath !== undefined) return loadCatalog(resolve(environmentPath), "environment")
+  if (environmentPath !== undefined) return loadCatalog(resolve(environmentPath), "environment", discovery)
 
-  const configDirectory = process.env.XDG_CONFIG_HOME || join(homedir(), ".config")
+  let settingsError: string | undefined
+  const configuredPath = await readCatalogPathSetting().catch((error) => {
+    settingsError = `Cannot read catalog settings · ${errorMessage(error)}`
+  })
 
-  return loadCatalog(resolve(configDirectory, "oboro-music", "catalog.json"), "default")
+  return configuredPath
+    ? loadCatalog(resolve(configuredPath), "settings", discovery)
+    : loadCatalog(defaultCatalogPath(), "default", discovery, settingsError)
+}
+
+export async function connectCatalog(path: string, discovery: DiscoveryConfiguration): Promise<MusicCore> {
+  const catalog = await loadCatalog(resolveEnteredPath(path), "settings", discovery)
+  if (catalog.error) throw new Error(catalog.error)
+
+  await saveCatalogPathSetting(catalog.path)
+
+  return catalog
+}
+
+export async function useDefaultCatalog(discovery: DiscoveryConfiguration): Promise<MusicCore> {
+  await clearCatalogPathSetting()
+
+  return loadCatalog(defaultCatalogPath(), "default", discovery)
+}
+
+async function readEntries(path: string): Promise<CatalogEntry[]> {
+  const entries: unknown = JSON.parse(await readFile(path, "utf8"))
+  if (!Array.isArray(entries) || !entries.every(isCatalogEntry)) {
+    throw new Error("Supply a JSON array of tracks with string id, title and artist fields.")
+  }
+
+  return entries
+}
+
+async function appendTrack(path: string, source: CatalogSource, track: NewTrack) {
+  await updateCatalogFile(path, async () => {
+    const entries: CatalogEntry[] = await readEntries(path).catch((error) => {
+      if (isMissingFile(error) && source === "default") return []
+
+      throw error
+    })
+    entries.push({ id: randomUUID(), ...track })
+    createLocalTracks(entries, { root: dirname(path) })
+
+    return `${JSON.stringify(entries, null, 2)}\n`
+  })
 }
 
 async function readCatalog(path: string, source: CatalogSource): Promise<LoadedCatalog> {
   try {
-    const entries: unknown = JSON.parse(await readFile(path, "utf8"))
-    if (!Array.isArray(entries) || !entries.every(isCatalogEntry)) {
-      throw new Error("Supply a JSON array of tracks with string id, title and artist fields.")
-    }
+    const entries = await readEntries(path)
 
     const tracks = createLocalTracks(entries, { root: dirname(path) })
     const library = entries.map(({ id, title, artist, album, genre, duration }) => ({
       id, title, artist, album, genre, duration,
     }))
 
-    return { tracks, library, catalog: "ready" }
+    return { tracks, library, hasAudio: entries.some(({ file }) => Boolean(file)), catalog: "ready" }
   } catch (cause) {
-    const empty = { tracks: createLocalTracks([]), library: [] }
+    const empty = { tracks: createLocalTracks([]), library: [], hasAudio: false }
 
-    const missing = typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT"
-    if (source === "default" && missing) return { ...empty, catalog: "missing" }
+    if (isMissingFile(cause)) {
+      return source === "default" ? { ...empty, catalog: "missing" }
+        : { ...empty, catalog: "error", error: "Catalog JSON file was not found." }
+    }
 
-    const error = cause instanceof SyntaxError ? "The catalog contains invalid JSON." : errorMessage(cause)
+    const error = cause instanceof SyntaxError ? "The catalog has invalid JSON." : errorMessage(cause)
 
     return { ...empty, catalog: "error", error }
   }
 }
 
-async function loadCatalog(path: string, source: CatalogSource): Promise<MusicCore> {
-  const { catalog, library, tracks, error } = await readCatalog(path, source)
+async function loadCatalog(path: string, source: CatalogSource, discovery: DiscoveryConfiguration, settingsError?: string) {
+  return buildMusicCore(await readCatalog(path, source), path, source, discovery, settingsError)
+}
+
+function buildMusicCore(loaded: LoadedCatalog, path: string, source: CatalogSource,
+  discovery: DiscoveryConfiguration, settingsError?: string): MusicCore {
+  const { tracks, library, catalog, error, hasAudio } = loaded
+  const { search, close } = createDiscovery(tracks, hasAudio, discovery.settings)
 
   return {
-    catalog,
-    path,
-    source,
-    error,
-    library,
-    search: createSearch({ tracks }),
+    catalog, path, source, error, settingsError, library, discovery, hasAudio, search, close,
     async filter(query: string, signal: AbortSignal): Promise<Track[]> {
       return tracks.search({ query, limit: library.length, signal }).tracks
     },
-    reload: () => loadCatalog(path, source),
+    reload: () => loadCatalog(path, source, discovery, settingsError),
+    async addTrack(track) {
+      await appendTrack(path, source, track)
+
+      return loadCatalog(path, source, discovery, settingsError)
+    },
+    async configure(patch) {
+      const next = await saveDiscoverySettings({ ...discovery.settings, ...patch })
+
+      return buildMusicCore(loaded, path, source, next, settingsError)
+    },
   }
 }

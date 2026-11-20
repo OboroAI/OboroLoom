@@ -2,7 +2,7 @@ import { For, Show } from "solid-js"
 import { colors } from "../constants/tui"
 import { onLeftClick } from "../state/pointer"
 import type { StateProps } from "../types/tui"
-import { Button, Line } from "./controls"
+import { Action, Button, Line } from "./controls"
 import { TrackDetails } from "./TrackDetails"
 import { TrackRow } from "./TrackRow"
 
@@ -24,6 +24,22 @@ export function SearchPane({ state }: StateProps) {
       <box height={1} flexShrink={0} paddingX={1} overflow="hidden">
         <Line color={colors.muted}>{state.tableLabel()}</Line>
       </box>
+
+      <Show when={state.showSearchSettings()}>
+        <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>
+          <Button label="6 Settings" action={state.openSettings} />
+        </box>
+      </Show>
+      <Show when={state.showProviderSetup()}>
+        <box paddingX={1}>
+          <Action label="5 Providers" action={state.openProviders} />
+        </box>
+      </Show>
+      <Show when={state.searchTab() === "Library" && state.canAddTrack()}>
+        <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>
+          <Button label="a Add track" action={state.openAddTrack} />
+        </box>
+      </Show>
 
       <box id="tracks" ref={state.list.setElement} flexGrow={1} minHeight={0} overflow="hidden"
         onSizeChange={state.list.measure} onMouseScroll={state.list.scroll}>

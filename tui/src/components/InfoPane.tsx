@@ -3,6 +3,8 @@ import { version } from "../../package.json"
 import { colors } from "../constants/tui"
 import type { InfoPaneProps } from "../types/tui"
 import { Button, Line } from "./controls"
+import { ModelPane } from "./ModelPane"
+import { ProvidersPane } from "./ProvidersPane"
 
 export function InfoPane({ state, tab }: InfoPaneProps) {
   const { info, layout } = state
@@ -28,34 +30,35 @@ export function InfoPane({ state, tab }: InfoPaneProps) {
         </Match>
 
         <Match when={tab === "Model"}>
-          <text fg={colors.text}>Mode · {info.modelLabel()}</text>
-          <Show when={info.lastRun()} fallback={<text fg={colors.muted}>Run a Discovery search to see ranking statistics.</text>}>
-            {(run) => <>
-              <Line color={colors.muted}>Last search · {run().query}</Line>
-              <text fg={colors.text}>{run().candidates}</text>
-              <text fg={colors.text}>Audio analyzed · {run().analyzed}</text>
-              <Show when={run().failed}>
-                <text fg={colors.muted}>Audio analysis failures · {run().failed}</text>
-              </Show>
-            </>}
-          </Show>
+          <ModelPane state={state} />
         </Match>
 
         <Match when={tab === "Providers"}>
-          <text fg={colors.text}>Local tracks · {info.catalogStatus()}</text>
-          <Show when={info.catalogError()}>
-            {(error) => <text fg={colors.muted}>{error()}</text>}
-          </Show>
-
-          <Show when={info.providersUsed()}>
-            {(names) => <text fg={colors.muted}>Used in last search · {names()}</text>}
-          </Show>
+          <ProvidersPane state={state} />
         </Match>
 
         <Match when={tab === "Settings"}>
           <text fg={colors.text}>Catalog · {info.catalogStatus()}</text>
           <Show when={info.catalogError()}>
             {(error) => <text fg={colors.muted}>{error()}</text>}
+          </Show>
+          <Show when={state.catalogActionError() ?? info.settingsError()}>
+            {(error) => <text fg={colors.muted}>{error()}</text>}
+          </Show>
+          <Show when={!state.reloading()}>
+            <box flexDirection="row" height={1}>
+              <Button label="c Connect catalog" action={state.openConnectCatalog} />
+            </box>
+          </Show>
+          <Show when={state.canAddTrack()}>
+            <box flexDirection="row" height={1}>
+              <Button label="a Add track" action={state.openAddTrack} />
+            </box>
+          </Show>
+          <Show when={state.showDefaultCatalogAction()}>
+            <box flexDirection="row" height={1}>
+              <Button label="d Use default" action={state.resetCatalog} />
+            </box>
           </Show>
           <text fg={colors.text} wrapMode="char">{info.catalogPath()}</text>
           <text fg={colors.muted}>Source · {info.catalogSource()}</text>

@@ -3,16 +3,19 @@ import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { requireAudioBytes } from "./audio.mjs";
 import {
+  ANALYZER_DIAGNOSTICS_LIMIT,
   EMBEDDING_TIMEOUT_MS,
   HEALTH_TIMEOUT_MS,
   LOCAL_ANALYZER_SCRIPT,
 } from "./constants/worker.mjs";
 
 export function createLocalAnalyzer({
-  python = process.env.OBORO_PYTHON ||
+  env = process.env,
+  python = env.OBORO_PYTHON ||
     (process.platform === "win32" ? "python" : "python3"),
-  modelCache = process.env.OBORO_MODEL_CACHE,
-  audioTmp = process.env.OBORO_AUDIO_TMP,
+  modelCache = env.OBORO_MODEL_CACHE,
+  audioTmp = env.OBORO_AUDIO_TMP,
+  stderr = "inherit",
 } = {}) {
   let session;
   let queue = Promise.resolve();
@@ -30,16 +33,20 @@ export function createLocalAnalyzer({
 
   function start() {
     const child = spawn(python, ["-B", LOCAL_ANALYZER_SCRIPT], {
-      stdio: ["pipe", "pipe", "inherit"],
+      stdio: ["pipe", "pipe", stderr],
       windowsHide: true,
       env: {
-        ...process.env,
+        ...env,
         ...(modelCache && { OBORO_MODEL_CACHE: resolve(modelCache) }),
         ...(audioTmp && { OBORO_AUDIO_TMP: resolve(audioTmp) }),
       },
     });
 
     const active = { child };
+    let diagnostics = "";
+    child.stderr?.setEncoding("utf8").on("data", (chunk) => {
+      diagnostics = (diagnostics + chunk).slice(-ANALYZER_DIAGNOSTICS_LIMIT);
+    });
 
     const fail = (error) => {
       active.pending?.reject(error);
@@ -49,8 +56,9 @@ export function createLocalAnalyzer({
     active.done = new Promise((resolve) => {
       child.once("close", (code, signal) => {
         if (session === active) session = undefined;
+        const detail = diagnostics.trim().split("\n").at(-1);
         active.pending?.reject(
-          new Error(`Local analyzer exited (${signal || code})`),
+          new Error(detail || `Local analyzer exited (${signal || code})`),
         );
         resolve();
       });

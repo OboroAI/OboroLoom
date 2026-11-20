@@ -1,0 +1,57 @@
+import type { audioDevices, modelChoices, searchDepths } from "../constants/discovery"
+import type { Track } from "./core"
+
+export type DiscoveryModel = typeof modelChoices[number]["id"]
+export type AcousticModel = Exclude<DiscoveryModel, "metadata">
+export type SearchDepth = typeof searchDepths[number]
+export type AudioDevice = typeof audioDevices[number]
+export type WeightTarget = AcousticModel | "translator"
+
+export interface DiscoverySettings {
+  listenBrainz: boolean
+  model: DiscoveryModel
+  depth: SearchDepth
+  python?: string
+  modelCache?: string
+  device?: AudioDevice
+  ffmpeg?: string
+  ffprobe?: string
+}
+
+export interface DiscoveryConfiguration {
+  settings: DiscoverySettings
+  error?: string
+}
+
+export interface ProviderStatus {
+  name: string
+  enabled: boolean
+}
+
+export interface CandidateRequest {
+  seed?: Track
+  query?: string
+  explicitGenre?: string
+  acoustic?: boolean
+  signal?: AbortSignal
+  limit: number
+  excludeIdentities?: Set<string>
+  profile?: { genre: string; score: number }[]
+}
+
+export interface CandidateResponse {
+  tracks: Track[]
+  providers?: ProviderStatus[]
+  warnings?: string[]
+}
+
+export interface CandidateProvider {
+  search(input: CandidateRequest): CandidateResponse | Promise<CandidateResponse>
+}
+
+export interface LocalAnalyzer {
+  health(options: { signal?: AbortSignal }): Promise<{ decoderAvailable?: boolean }>
+  embedText(text: string, model: AcousticModel, options: { signal?: AbortSignal }): Promise<unknown>
+  embedAudio(audio: Buffer, model: AcousticModel, options: { signal?: AbortSignal }): Promise<unknown>
+  close(): Promise<void>
+}

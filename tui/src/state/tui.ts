@@ -1,13 +1,18 @@
 import { useRenderer } from "@opentui/solid"
-import { batch, createMemo, createSignal } from "solid-js"
+import { batch, createMemo, createSignal, onCleanup } from "solid-js"
 import { tabs } from "../constants/tui"
+import { useDefaultCatalog } from "../core"
+import { errorMessage } from "../format"
+import { createDiscoverySetup } from "./discovery-setup"
 import { createInfoState } from "./info"
 import { useTuiKeyboard } from "./keyboard"
 import { useTuiLayout } from "./layout"
 import { createSearchState, searchTableLabel } from "./search"
+import { createSetupEditor } from "./setup-editor"
+import { handleSetupShortcut } from "./setup-shortcuts"
 import { createTrackList } from "./track-list"
 import type { MusicCore } from "../types/core"
-import type { Overlay, SearchTab, Tab } from "../types/tui"
+import type { Overlay, SearchTab, SetupFormMode, Tab } from "../types/tui"
 
 function isSearchTab(tab: Tab): tab is SearchTab {
   return tab === "Discovery" || tab === "Library"
@@ -22,6 +27,9 @@ export function createTuiState(initialCore: MusicCore) {
   const [editing, setEditing] = createSignal(false)
   const [overlay, setOverlay] = createSignal<Overlay>()
   const [reloading, setReloading] = createSignal(false)
+  const [catalogActionError, setCatalogActionError] = createSignal<string>()
+
+  onCleanup(() => void core().close())
 
   const search = createSearchState(core)
   const info = createInfoState(core, reloading, search.history, search.lastDiscovery)
@@ -45,13 +53,22 @@ export function createTuiState(initialCore: MusicCore) {
   })
 
   const list = createTrackList(rows)
+  const setupEditor = createSetupEditor(core, (next, mode) => {
+    applyCore(next)
+    if (mode === "add") navigate("Library")
+    if (mode === "audio") setup.clearAudio()
+  })
+  const setup = createDiscoverySetup(core, applyCore, () => reloading() || setupEditor.isOpen())
 
   function dismiss() {
     setEditing(false)
     setOverlay(undefined)
+    setupEditor.close()
   }
 
   function navigate(next: Tab) {
+    if (setupEditor.busy() && setupEditor.isOpen()) return
+
     if (next !== tab()) {
       search.cancel()
       list.reset()
@@ -70,26 +87,64 @@ export function createTuiState(initialCore: MusicCore) {
     if (page) search.setQuery(page, value)
   }
 
-  async function reloadCatalog() {
-    if (reloading()) return
+  async function updateCatalog(load: () => Promise<MusicCore>) {
+    if (reloading() || setup.saving() || setupEditor.isOpen()) return
 
     search.cancel()
     setOverlay(undefined)
+    setCatalogActionError(undefined)
     setReloading(true)
 
-    const next = await core().reload()
+    try {
+      applyCore(await load())
+    } catch (cause) {
+      setCatalogActionError(errorMessage(cause))
+    } finally {
+      setReloading(false)
+    }
+  }
+
+  const reloadCatalog = () => updateCatalog(core().reload)
+  const showDefaultCatalogAction = () => !reloading() && core().source === "settings"
+  const resetCatalog = () => {
+    if (showDefaultCatalogAction()) void updateCatalog(() => useDefaultCatalog(core().discovery))
+  }
+
+  function applyCore(next: MusicCore) {
+    const previous = core()
 
     batch(() => {
+      search.cancel()
       search.clearResults()
       list.reset()
       setCore(next)
-      setReloading(false)
+      setCatalogActionError(undefined)
     })
+
+    void previous.close()
   }
+
+  const canAddTrack = () => !core().error && !reloading()
+
+  function openEditor(mode: SetupFormMode) {
+    if (reloading() || setup.saving() || setupEditor.isOpen()) return
+    if (mode === "add" && !canAddTrack()) return
+    if (mode === "audio" && setup.running("Model")) return
+
+    search.cancel()
+    dismiss()
+    setupEditor.open(mode)
+  }
+
+  const openConnectCatalog = () => openEditor("connect")
+  const openAddTrack = () => openEditor("add")
+  const openRuntime = () => openEditor("audio")
+  const openSettings = () => navigate("Settings")
+  const openProviders = () => navigate("Providers")
 
   async function submit(text: string) {
     const page = searchTab()
-    if (!page || reloading()) return
+    if (!page || reloading() || setup.saving()) return
 
     search.cancel()
     dismiss()
@@ -121,13 +176,14 @@ export function createTuiState(initialCore: MusicCore) {
   }
 
   function escape() {
-    if (editing()) setEditing(false)
+    if (setupEditor.isOpen()) setupEditor.close()
+    else if (editing()) setEditing(false)
     else if (overlay()) setOverlay(undefined)
-    else search.cancel()
+    else if (!setup.cancel(tab())) search.cancel()
   }
 
   function footerAction() {
-    if (overlay()) setOverlay(undefined)
+    if (setupEditor.isOpen() || overlay()) escape()
     else toggleHelp()
   }
 
@@ -136,22 +192,29 @@ export function createTuiState(initialCore: MusicCore) {
   useTuiKeyboard({
     quit, escape, cycle, editing, toggleHelp, focusSearch, navigate, overlay,
     tab, reloadCatalog, searchTab, move: list.move, pageSize: list.pageSize, openTrack,
+    setupEditor, openConnectCatalog, openAddTrack, resetCatalog,
+    setupShortcut: (key) => handleSetupShortcut(tab(), key, setup, openRuntime),
   })
 
   return {
     layout, info, list, tab, overlay, editing, reloading, searchTab, infoTab,
+    setupEditor, setup, openRuntime, canAddTrack, openConnectCatalog, openAddTrack, openSettings, resetCatalog,
+    showDefaultCatalogAction, catalogActionError,
 
     navigate, cycle, submit, setQuery, focusSearch, selectTrack, quit, reloadCatalog, footerAction,
 
     query: () => view().query,
     submitCurrentQuery: () => submit(view().query),
     searchPlaceholder: () => tab() === "Library" ? "Filter library" : "Search tracks",
+    showSearchSettings: () => !reloading() && (Boolean(core().error) || !core().library.length && searchTab() === "Discovery"),
+    showProviderSetup: () => searchTab() === "Discovery" && !core().library.length && !setup.onlineEnabled(),
+    openProviders,
 
     tableLabel: () => searchTableLabel(core(), searchTab() ?? "Discovery", view(), {
       pending: search.pending(), reloading: reloading(), catalogStatus: info.catalogStatus(), count: rows().length,
     }),
 
-    footerHint: () => overlay() ? "Esc back" : layout.footerHint(),
-    footerActionLabel: () => overlay() ? "Back" : "? keys",
+    footerHint: () => setupEditor.isOpen() ? "Tab fields" : overlay() ? "Esc back" : layout.footerHint(),
+    footerActionLabel: () => setupEditor.isOpen() || overlay() ? "Back" : "? keys",
   }
 }

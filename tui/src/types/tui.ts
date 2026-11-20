@@ -1,5 +1,7 @@
 import type { Accessor, JSX } from "solid-js"
+import type { setupForms } from "../constants/setup"
 import type { searchTabs, tabs } from "../constants/tui"
+import type { createSetupEditor } from "../state/setup-editor"
 import type { createTuiState } from "../state/tui"
 import type { MusicCore, SearchResponse, Track } from "./core"
 
@@ -7,6 +9,12 @@ export type Tab = typeof tabs[number]
 export type SearchTab = typeof searchTabs[number]
 export type InfoTab = Exclude<Tab, SearchTab>
 export type Overlay = "help" | "track"
+export type SetupFormMode = keyof typeof setupForms
+export type SetupFormField = typeof setupForms[SetupFormMode]["fields"][number]["key"]
+export type SetupFormValues = Partial<Record<SetupFormField, string>>
+export type SetupEditorState = ReturnType<typeof createSetupEditor>
+export type SetupArea = "Providers" | "Model"
+export type SetupJob = { area: SetupArea; controller: AbortController }
 
 export interface SearchView {
   query: string
@@ -53,6 +61,7 @@ export type TuiState = ReturnType<typeof createTuiState>
 export type AppProps = { core: MusicCore }
 export type StateProps = { state: TuiState }
 export type InfoPaneProps = StateProps & { tab: InfoTab }
+export type SetupEditorProps = { editor: SetupEditorState }
 export type TrackDetailsProps = { track: TrackDisplay }
 
 export interface TrackDisplay {
@@ -82,6 +91,11 @@ export interface KeyboardActions {
   overlay: Accessor<Overlay | undefined>
   tab: Accessor<Tab>
   reloadCatalog: () => Promise<void>
+  setupEditor: SetupEditorState
+  setupShortcut: (key: string) => boolean
+  openConnectCatalog: () => void
+  openAddTrack: () => void
+  resetCatalog: () => void
   searchTab: Accessor<SearchTab | undefined>
 
   move: (amount: number) => void

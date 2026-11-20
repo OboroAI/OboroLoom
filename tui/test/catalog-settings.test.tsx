@@ -1,0 +1,102 @@
+import { expect, test } from "bun:test"
+import { join } from "node:path"
+import { testRender } from "@opentui/solid"
+import { loadMusicCore } from "../src/core"
+import { App } from "../src/tui"
+import { waitForUpdate, withCleanConfig } from "../test-support/app"
+
+test("first run exposes every tab and can create a local catalog from Library", async () => {
+  await withCleanConfig(async (directory) => {
+    const core = await loadMusicCore()
+    expect(core.catalog).toBe("missing")
+
+    await using ui = await testRender(() => <App core={core} />, { width: 100, height: 18 })
+    const discovery = await ui.waitForFrame((frame) => frame.includes("No tracks yet."))
+    expect(discovery).toContain("Music Core · Ready")
+    expect(discovery).not.toContain("File missing")
+
+    ui.mockInput.pressKey("3")
+    await ui.waitForFrame((frame) => frame.includes("Searches this session"))
+    ui.mockInput.pressKey("4")
+    await ui.waitForFrame((frame) => frame.includes("Mode · Catalog metadata"))
+    ui.mockInput.pressKey("5")
+    await ui.waitForFrame((frame) => frame.includes("Local tracks · No catalog yet"))
+    ui.mockInput.pressKey("6")
+    await ui.waitForFrame((frame) => frame.includes("c Connect catalog") && frame.includes("a Add track"))
+    ui.mockInput.pressKey("2")
+    await ui.waitForFrame((frame) => frame.includes("Filter library") && frame.includes("No tracks yet."))
+
+    ui.mockInput.pressKey("a")
+    await ui.waitForFrame((frame) => frame.includes("Save track"))
+    ui.mockInput.pressEnter()
+    await ui.waitForFrame((frame) => frame.includes("Enter a track title."))
+    expect(await Bun.file(core.path).exists()).toBe(false)
+
+    await ui.mockInput.typeText("First Recording")
+    ui.mockInput.pressEnter()
+    await ui.waitForFrame((frame) => frame.includes("Enter an artist."))
+    await ui.mockInput.typeText("Signal Quartet")
+
+    ui.resize(27, 8)
+    ui.mockInput.pressTab()
+    ui.mockInput.pressTab()
+    await ui.waitForFrame((frame) => frame.includes("Genre") && frame.includes("Optional"))
+
+    await ui.mockInput.typeText("Jazz")
+    ui.mockInput.pressEnter()
+    await waitForUpdate(ui, "1 track")
+    ui.resize(100, 18)
+    await ui.waitForFrame((frame) => frame.includes("1 track") && frame.includes("First Recording"))
+
+    const saved = await Bun.file(join(directory, "oboro-music", "catalog.json")).json()
+    expect(saved).toMatchObject([{ title: "First Recording", artist: "Signal Quartet", genre: "Jazz" }])
+
+    const reopened = await loadMusicCore()
+    expect(reopened.library).toHaveLength(1)
+    expect((await reopened.search({ text: "jazz" })).results[0]?.title).toBe("First Recording")
+  })
+})
+
+test("Settings validates catalog paths and remembers a connected catalog across launches", async () => {
+  await withCleanConfig(async (directory) => {
+    const core = await loadMusicCore()
+    const catalog = join(directory, "My Collection.json")
+    await Bun.write(catalog, JSON.stringify([{ id: "original", title: "Moon", artist: "Vega", file: "moon.flac" }]))
+
+    await using ui = await testRender(() => <App core={core} />, { width: 42, height: 12, useMouse: true })
+    ui.mockInput.pressKey("6")
+    const settings = await ui.waitForFrame((frame) => frame.includes("c Connect catalog"))
+    const row = settings.split("\n").findIndex((line) => line.includes("c Connect catalog"))
+    const column = settings.split("\n")[row].indexOf("c Connect catalog")
+
+    await ui.mockMouse.click(column, row)
+    await ui.waitForFrame((frame) => frame.includes("JSON path"))
+    await ui.mockInput.typeText(join(directory, "missing.json"))
+    ui.mockInput.pressEnter()
+    await waitForUpdate(ui, "Catalog JSON file was not found.")
+    expect((await loadMusicCore()).catalog).toBe("missing")
+
+    ui.mockInput.pressEscape()
+    await Bun.sleep(100)
+    await ui.waitForFrame((frame) => frame.includes("c Connect catalog"))
+    ui.mockInput.pressKey("c")
+    await ui.waitForFrame((frame) => frame.includes("JSON path"))
+    await ui.mockInput.typeText(catalog)
+    ui.mockInput.pressEnter()
+    await waitForUpdate(ui, "Catalog · 1 track")
+
+    const reopened = await loadMusicCore()
+    expect(reopened.source).toBe("settings")
+    expect(reopened.path).toBe(catalog)
+
+    const updated = await reopened.addTrack({ title: "Dawn", artist: "Vega" })
+    expect(updated.library.map(({ title }) => title)).toEqual(["Moon", "Dawn"])
+    const entries = await Bun.file(catalog).json()
+    expect(entries[0].file).toBe("moon.flac")
+
+    ui.mockInput.pressKey("d")
+    await waitForUpdate(ui, "Catalog · No catalog yet")
+    expect((await loadMusicCore()).source).toBe("default")
+    expect(await Bun.file(catalog).exists()).toBe(true)
+  })
+})
