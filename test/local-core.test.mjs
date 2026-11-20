@@ -14,9 +14,11 @@ test('the local catalog can search metadata with networking disabled and no anal
     { id: '2', artist: 'Isa', title: 'Lueur', genre: 'ambient' },
     { id: '3', artist: 'Ren', title: 'Steps', genre: 'jazz' },
   ])
+
   const search = createSearch({ tracks })
   const byText = await search({ text: 'noe' })
   assert.deepEqual(byText.results.map(({ id, matchType, score }) => [id, matchType, score]), [['1', 'catalog', null]])
+
   assert.deepEqual((await search({ referenceId: '1' })).results.map(({ id }) => id), ['2'])
   assert.equal(fetch.mock.callCount(), 0)
 })
@@ -27,21 +29,27 @@ test('analysis reads files relative to the collection and passes validated candi
   await mkdir(join(root, 'audio'))
   await writeFile(join(root, 'audio', 'seed.wav'), 'reference bytes')
   await writeFile(join(root, 'audio', 'match.wav'), 'candidate bytes')
+
   const tracks = createLocalTracks([
     { id: 'seed', artist: 'Seed', title: 'Intro', duration: 10, file: 'audio/seed.wav' },
     { id: 'match', artist: 'Match', title: 'Echo', file: 'audio/match.wav' },
     { id: 'catalog', artist: 'Catalog', title: 'Silence' },
   ], { root })
+
   const analyzed = []
   const analyzer = {
     embedText() { assert.fail('Expected an audio search') },
+
     makeFragment(bytes, interval) {
       assert.equal(bytes.toString(), 'reference bytes')
       assert.deepEqual(interval, { startSeconds: 1, endSeconds: 3 })
+
       return Buffer.from('selected reference bytes')
     },
+
     async embedAudio(bytes, model) {
       analyzed.push(bytes.toString())
+
       return {
         model, modelId: 'fixture', revision: '1', embeddingVersion: '1',
         dimension: 2, embedding: [1, 0], audioSha256: createHash('sha256').update(bytes).digest('hex'),
@@ -49,11 +57,14 @@ test('analysis reads files relative to the collection and passes validated candi
       }
     },
   }
+
   const rank = t.mock.fn(rankRecordings)
   const search = createSearch({ tracks, analyzer, rank, profileEnabled: false })
+
   const result = await search({
     referenceId: 'seed', fragment: { startSeconds: 1, endSeconds: 3 }, model: 'fixture', depth: 'fast',
   })
+
   assert.deepEqual(analyzed, ['selected reference bytes', 'candidate bytes'])
   assert.deepEqual(result.results.map(({ id, matchType, score }) => [id, matchType, score]), [
     ['match', 'audio', 1], ['catalog', 'catalog', null],
@@ -66,6 +77,7 @@ test('analysis reads files relative to the collection and passes validated candi
 test('the Python analyzer starts over pipes and handles consecutive binary and text requests', async t => {
   const analyzer = createLocalAnalyzer()
   t.after(() => analyzer.close())
+
   let health
   try {
     health = await analyzer.health()
@@ -74,6 +86,7 @@ test('the Python analyzer starts over pipes and handles consecutive binary and t
     throw error
   }
   assert.equal(health.models.clap.state, 'unloaded')
+
   const controller = new AbortController()
   const requests = [
     assert.rejects(analyzer.embedAudio(Buffer.from([0, 10, 255]), 'unknown'), { code: 'invalid_model' }),
@@ -82,7 +95,9 @@ test('the Python analyzer starts over pipes and handles consecutive binary and t
   ]
   controller.abort()
   await Promise.all(requests)
+
   assert.equal((await analyzer.health()).models.clap.state, 'unloaded')
+
   await analyzer.close()
   await assert.rejects(analyzer.health(), /closed/)
 })

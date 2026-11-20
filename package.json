@@ -12,6 +12,12 @@
     "./listenbrainz": "./src/providers/index.mjs"
   },
   "scripts": {
+    "format": "biome format --write",
+    "format:check": "biome format",
+    "lint": "biome lint",
     "test": "node --test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8"
   }
 }

@@ -3,8 +3,36 @@ export const colors = {
   text: "#EDE8F5", muted: "#A9A1B8", accent: "#CDBBFF",
 }
 
-export const tabs = ["Discovery", "Library", "Memory", "Model", "Providers", "Settings"] as const
+export const searchTabs = ["Discovery", "Library"] as const
+export const tabs = [...searchTabs, "Memory", "Model", "Providers", "Settings"] as const
+export const fullTabGroups = [tabs]
+export const splitTabGroups = [tabs.slice(0, 3), tabs.slice(3)]
+
 export const historyLimit = 10
+export const scrollStep = 3
+
+export const layout = {
+  minWidth: 22,
+  minHeight: 8,
+
+  fullTabsWidth: 68,
+  compactTabsWidth: 28,
+  compactTabsHeight: 10,
+
+  trackDetailsWidth: 92,
+  trackDetailsHeight: 13,
+  trackDurationWidth: 53,
+
+  headerStatusWidth: 39,
+  searchLabelWidth: 40,
+  reloadLabelWidth: 34,
+
+  fullFooterWidth: 53,
+  compactFooterWidth: 26,
+
+  searchMarginHeight: 13,
+  infoPaddingHeight: 11,
+}
 
 export const shortcuts = [
   ["1–6", "Open a tab"], ["Tab / Shift+Tab", "Switch tabs"],

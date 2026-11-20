@@ -8,6 +8,7 @@ export interface Track {
 }
 
 export type CatalogEntry = Track & { file?: string }
+
 export type CatalogSource = "argument" | "environment" | "default"
 export type CatalogState = "ready" | "missing" | "error"
 
@@ -25,6 +26,13 @@ export interface LocalTracks {
   search(input: { query: string; limit: number; signal: AbortSignal }): { tracks: Track[] }
 }
 
+export interface LoadedCatalog {
+  catalog: CatalogState
+  library: Track[]
+  tracks: LocalTracks
+  error?: string
+}
+
 export interface MusicCoreApi {
   createLocalTracks(entries: CatalogEntry[], options?: { root: string }): LocalTracks
   createSearch(options: { tracks: LocalTracks }): Search
@@ -36,6 +44,7 @@ export interface MusicCore {
   source: CatalogSource
   error?: string
   library: Track[]
+
   search: Search
   filter(query: string, signal: AbortSignal): Promise<Track[]>
   reload(): Promise<MusicCore>

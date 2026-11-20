@@ -1,5 +1,5 @@
-import { MouseButton } from "@opentui/core"
 import { colors } from "../constants/tui"
+import { onLeftClick } from "../state/pointer"
 import type { ButtonProps, LineProps } from "../types/tui"
 
 export function Line(props: LineProps) {
@@ -11,7 +11,7 @@ export function Line(props: LineProps) {
 export function Button(props: ButtonProps) {
   return <box backgroundColor={props.active ? colors.accent : colors.panel} height={1}
     width={props.width} paddingX={1} flexShrink={0} overflow="hidden"
-    onMouseDown={(event) => { if (event.button === MouseButton.LEFT) props.action() }}>
+    onMouseDown={onLeftClick(() => props.action())}>
     <Line color={props.active ? colors.background : colors.muted}>{props.label}</Line>
   </box>
 }

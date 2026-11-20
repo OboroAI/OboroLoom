@@ -1,28 +1,21 @@
 import { setTimeout as delay } from 'node:timers/promises'
-
-const MAX_RESPONSE = 2 * 1024 * 1024
+import {
+  EMBEDDING_TIMEOUT_MS, HEALTH_TIMEOUT_MS, WORKER_BUSY_DELAY_MS, WORKER_BUSY_RETRIES, WORKER_MAX_RESPONSE_BYTES,
+  WORKER_PORT,
+} from './constants/worker.mjs'
+import { readResponseText } from './response-body.mjs'
 
 async function readJson(response) {
   if (!response.body) throw new Error('Empty worker response')
-  const reader = response.body.getReader()
-  const parts = []
-  let size = 0
-  try {
-    for (;;) {
-      const { value, done } = await reader.read()
-      if (done) break
-      size += value.length
-      if (size > MAX_RESPONSE) throw new Error('Worker response exceeds the size limit')
-      parts.push(value)
-    }
-  } finally {
-    await reader.cancel().catch(() => {})
-  }
-  return JSON.parse(Buffer.concat(parts, size).toString('utf8'))
+
+  const text = await readResponseText(response.body, WORKER_MAX_RESPONSE_BYTES,
+    () => new Error('Worker response exceeds the size limit'))
+
+  return JSON.parse(text)
 }
 
 export function createWorkerClient({
-  origin = `http://localhost:${process.env.OBORO_WORKER_PORT || 8765}`,
+  origin = `http://localhost:${process.env.OBORO_WORKER_PORT || WORKER_PORT}`,
   token = process.env.OBORO_WORKER_TOKEN,
   fetchImpl = fetch,
 } = {}) {
@@ -30,28 +23,35 @@ export function createWorkerClient({
   if (base.protocol !== 'http:' || base.hostname !== 'localhost' || base.username || base.password ||
       base.pathname !== '/' || base.search || base.hash)
     throw new TypeError('Worker origin must be an HTTP localhost origin')
+
   if (typeof token !== 'string' || !/^[!-~]{24,}$/.test(token))
     throw new TypeError('OBORO_WORKER_TOKEN must contain at least 24 non-whitespace ASCII characters')
 
   async function request(endpoint, { body, contentType, signal } = {}) {
+    const method = body === undefined ? 'GET' : 'POST'
+    const timeoutMs = method === 'GET' ? HEALTH_TIMEOUT_MS : EMBEDDING_TIMEOUT_MS
+
     for (let attempt = 0;; attempt++) {
       signal?.throwIfAborted()
-      const timeout = AbortSignal.timeout(body === undefined ? 3500 : 900000)
+      const timeout = AbortSignal.timeout(timeoutMs)
       const response = await fetchImpl(new URL(endpoint, base), {
-        method: body === undefined ? 'GET' : 'POST',
+        method,
         headers: { Authorization: `Bearer ${token}`, ...(contentType && { 'Content-Type': contentType }) },
         redirect: 'error',
         body,
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       })
-      if (response.status === 429 && attempt < 60) {
+
+      if (response.status === 429 && attempt < WORKER_BUSY_RETRIES) {
         await response.body?.cancel().catch(() => {})
-        await delay(2000, undefined, { signal })
+        await delay(WORKER_BUSY_DELAY_MS, undefined, { signal })
         continue
       }
+
       const result = await readJson(response)
       if (!response.ok || result.error)
         throw Object.assign(new Error(result.error?.message || `Worker HTTP ${response.status}`), { status: response.status })
+
       return result
     }
   }

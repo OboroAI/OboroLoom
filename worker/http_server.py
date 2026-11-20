@@ -4,35 +4,24 @@ import argparse
 import hmac
 import json
 import logging
-import os
-import socket
 import threading
-from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from worker import Config, EmbeddingEngine, LOG, MAX_AUDIO_BYTES, MAX_JSON_BYTES, MODELS, TEXT_MODELS, WorkerError
-
-
-@dataclass(frozen=True)
-class HttpConfig(Config):
-    token: str = ""
-    host: str = "localhost"
-    port: int = 8765
-    read_timeout: int = 30
-
-    @classmethod
-    def from_environment(cls):
-        config = super().from_environment(
-            offline=False,
-            token=os.environ.get("OBORO_WORKER_TOKEN", ""),
-            port=int(os.environ.get("OBORO_WORKER_PORT", "8765")),
-        )
-        if len(config.token) < 24 or any(not 33 <= ord(character) <= 126 for character in config.token):
-            raise ValueError("OBORO_WORKER_TOKEN must contain at least 24 non-whitespace ASCII characters")
-        if not 1 <= config.port <= 65535:
-            raise ValueError("Invalid worker port")
-        return config
+from oboro_worker.constants import (
+    LOG,
+    LOG_FORMAT,
+    MAX_AUDIO_BYTES,
+    MAX_CONCURRENT_INFERENCES,
+    MAX_HTTP_CONNECTIONS,
+    MAX_JSON_BYTES,
+    MODELS,
+    TEXT_MODELS,
+    WARMUP_TARGETS,
+)
+from oboro_worker.embedding_engine import EmbeddingEngine
+from oboro_worker.errors import WorkerError
+from oboro_worker.types.http_config import HttpConfig
 
 
 class WorkerHTTPServer(ThreadingHTTPServer):
@@ -42,9 +31,10 @@ class WorkerHTTPServer(ThreadingHTTPServer):
     def __init__(self, config, engine=None):
         self.config = config
         self.engine = engine or EmbeddingEngine(config)
-        self.gate = threading.BoundedSemaphore(1)
+        self.gate = threading.BoundedSemaphore(MAX_CONCURRENT_INFERENCES)
         # Bound socket handler count, including unauthenticated or slow uploads.
-        self.connections = threading.BoundedSemaphore(8)
+        self.connections = threading.BoundedSemaphore(MAX_HTTP_CONNECTIONS)
+
         super().__init__((config.host, config.port), WorkerHandler)
 
     def process_request(self, request, client_address):
@@ -54,6 +44,7 @@ class WorkerHTTPServer(ThreadingHTTPServer):
             finally:
                 self.shutdown_request(request)
             return
+
         try:
             super().process_request(request, client_address)
         except Exception:
@@ -82,6 +73,7 @@ class WorkerHandler(BaseHTTPRequestHandler):
     def _json(self, status, payload):
         body = json.dumps(payload, allow_nan=False, separators=(",", ":")).encode()
         self.close_connection = True
+
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -89,6 +81,7 @@ class WorkerHandler(BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         if status == 429:
             self.send_header("Retry-After", "2")
+
         self.end_headers()
         self.wfile.write(body)
 
@@ -96,6 +89,7 @@ class WorkerHandler(BaseHTTPRequestHandler):
         # The worker is a local service for non-browser clients.
         if self.headers.get("Origin"):
             raise WorkerError("forbidden_origin", "Use a local non-browser client", 403)
+
         expected = "Bearer " + self.server.config.token
         provided = self.headers.get("Authorization", "")
         if not hmac.compare_digest(provided.encode(), expected.encode()):
@@ -104,88 +98,116 @@ class WorkerHandler(BaseHTTPRequestHandler):
     def _body(self, limit):
         if self.headers.get("Transfer-Encoding"):
             raise WorkerError("unsupported_encoding", "Use a bounded Content-Length body", 400)
+
         lengths = self.headers.get_all("Content-Length", [])
         if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdecimal():
             raise WorkerError("length_required", "A valid Content-Length is required", 411)
+
         length = int(lengths[0])
         if length <= 0:
             raise WorkerError("empty_body", "Request body is empty", 400)
         if length > limit:
             raise WorkerError("body_too_large", "Request body exceeds the size limit", 413)
+
         body = self.rfile.read(length)
         if len(body) != length:
             raise WorkerError("incomplete_body", "Request body was interrupted", 400)
+
         return body
 
     def do_GET(self):
-        self._handle(False)
+        self._handle()
 
     def do_POST(self):
-        self._handle(True)
+        self._handle()
 
-    def _handle(self, post):
-        gate = False
+    def _handle(self):
+        owns_gate = False
         try:
             self._authorized()
+
             route = urlsplit(self.path)
-            if not post and route.path == "/health" and not route.query:
+            if self.command == "GET" and route.path == "/health" and not route.query:
                 self._json(200, self.server.engine.health())
                 return
-            if not post or route.path not in ("/embed/text", "/embed/audio"):
+
+            if self.command != "POST" or route.path not in ("/embed/text", "/embed/audio"):
                 raise WorkerError("not_found", "Unknown worker endpoint", 404)
-            gate = self.server.gate.acquire(blocking=False)
-            if not gate:
+
+            owns_gate = self.server.gate.acquire(blocking=False)
+            if not owns_gate:
                 raise WorkerError("worker_busy", "Another embedding is running", 429)
+
             content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
             if route.path == "/embed/text":
-                if route.query or content_type != "application/json":
-                    raise WorkerError("invalid_request", "Use application/json with no query string", 415)
-                try:
-                    payload = json.loads(self._body(MAX_JSON_BYTES))
-                except (ValueError, UnicodeError) as exc:
-                    raise WorkerError("invalid_json", "The request body is not valid JSON") from exc
-                if not isinstance(payload, dict) or "text" not in payload or set(payload) - {"text", "model"}:
-                    raise WorkerError("invalid_request", "Expected a JSON object containing text and optional model")
-                if "model" in payload:
-                    if not isinstance(payload["model"], str) or payload["model"] not in TEXT_MODELS:
-                        raise WorkerError("invalid_model", "Text model must be clap or music-clap")
-                    result = self.server.engine.embed_text(payload["text"], payload["model"])
-                else:
-                    result = self.server.engine.embed_text(payload["text"])
+                result = self._embed_text(route.query, content_type)
             else:
-                query = parse_qs(route.query, keep_blank_values=True)
-                if set(query) != {"model"} or len(query["model"]) != 1 or query["model"][0] not in MODELS:
-                    raise WorkerError("invalid_model", "Use exactly one known model key")
-                if not (content_type.startswith("audio/") or content_type == "application/octet-stream"):
-                    raise WorkerError("invalid_content_type", "Send binary audio with an audio/* content type", 415)
-                result = self.server.engine.embed_audio(self._body(MAX_AUDIO_BYTES), query["model"][0])
+                result = self._embed_audio(route.query, content_type)
+
             self._json(200, result)
         except WorkerError as exc:
-            self._json(exc.status, {"error": {"code": exc.code, "message": str(exc)}})
-        except (socket.timeout, TimeoutError):
-            self._json(408, {"error": {"code": "request_timeout", "message": "Request body timed out"}})
+            self._json_error(exc.status, exc.code, str(exc))
+        except TimeoutError:
+            self._json_error(408, "request_timeout", "Request body timed out")
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception:
             LOG.exception("embedding_request_failed")
-            self._json(500, {"error": {"code": "embedding_failed", "message": "Embedding failed; check the worker log"}})
+            self._json_error(500, "embedding_failed", "Embedding failed; check the worker log")
         finally:
-            if gate:
+            if owns_gate:
                 self.server.gate.release()
 
+    def _json_error(self, status: int, code: str, message: str) -> None:
+        self._json(status, {"error": {"code": code, "message": message}})
 
-def main():
+    def _embed_text(self, query: str, content_type: str) -> dict:
+        if query or content_type != "application/json":
+            raise WorkerError("invalid_request", "Use application/json with no query string", 415)
+
+        try:
+            payload = json.loads(self._body(MAX_JSON_BYTES))
+        except ValueError as exc:
+            raise WorkerError("invalid_json", "The request body is not valid JSON") from exc
+
+        if not isinstance(payload, dict) or "text" not in payload or set(payload) - {"text", "model"}:
+            raise WorkerError("invalid_request", "Expected a JSON object containing text and optional model")
+
+        if "model" not in payload:
+            return self.server.engine.embed_text(payload["text"])
+
+        model = payload["model"]
+        if not isinstance(model, str) or model not in TEXT_MODELS:
+            raise WorkerError("invalid_model", "Text model must be clap or music-clap")
+
+        return self.server.engine.embed_text(payload["text"], model)
+
+    def _embed_audio(self, query: str, content_type: str) -> dict:
+        parameters = parse_qs(query, keep_blank_values=True)
+        if set(parameters) != {"model"} or len(parameters["model"]) != 1 or parameters["model"][0] not in MODELS:
+            raise WorkerError("invalid_model", "Use exactly one known model key")
+
+        if not (content_type.startswith("audio/") or content_type == "application/octet-stream"):
+            raise WorkerError("invalid_content_type", "Send binary audio with an audio/* content type", 415)
+
+        return self.server.engine.embed_audio(self._body(MAX_AUDIO_BYTES), parameters["model"][0])
+
+
+def main() -> None:
+    """Start the configured localhost worker."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--warmup", choices=(*MODELS, "translator", "all"),
-                        help="Load/download pinned models before listening")
+    parser.add_argument("--warmup", choices=WARMUP_TARGETS, help="Load/download pinned models before listening")
     args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
     config = HttpConfig.from_environment()
     engine = EmbeddingEngine(config)
     if args.warmup:
         engine.warmup(args.warmup)
+
     server = WorkerHTTPServer(config, engine)
     LOG.info("listening host=%s port=%s device=%s", config.host, config.port, config.device)
+
     try:
         server.serve_forever()
     except KeyboardInterrupt:

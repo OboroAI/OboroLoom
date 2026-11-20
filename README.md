@@ -85,12 +85,16 @@ python -B -m unittest discover -s worker
 
 Для Python-тестов используйте интерпретатор из окружения с установленными зависимостями. Тесты не загружают веса. Для проверки запуска дочернего процесса с конкретным интерпретатором задайте `OBORO_PYTHON`.
 
+Для JS и TS установите Biome через `npm ci`. Команда `npm run lint` выводит предупреждения о сложных функциях. Чтобы отформатировать конкретный файл, передайте его путь, например `npm run format -- src/local-tracks.mjs`. Команда `npm run format:check -- <путь>` проверяет форматирование.
+
+Для Python установите Ruff через `uv tool install ruff`. Используйте `ruff format <путь>` для форматирования и `ruff check worker` для линта.
+
 ## Происхождение кода
 
 | В проекте | Исходник и изменения |
 | --- | --- |
-| `src/search.mjs`, `src/worker-client.mjs` | Логика в `deploy/discovery.mjs`. Отвязана от прокси, авторизации Navidrome, Subsonic, очереди задач и пользовательского индекса. |
-| `src/ranking.mjs` | `deploy/discovery-ranking.mjs`. Косинус, сравнение сегментов, RRF и разнообразие результатов. |
+| `src/search.mjs`, `src/search/`, `src/worker-client.mjs` | Логика в `deploy/discovery.mjs`. Отвязана от прокси, авторизации Navidrome, Subsonic, очереди задач и пользовательского индекса. |
+| `src/ranking.mjs`, `src/ranking/` | `deploy/discovery-ranking.mjs`. Косинус, сравнение сегментов, RRF и разнообразие результатов. |
 | `src/providers/` | Опциональный адаптер из `deploy/discovery-listenbrainz.mjs` и извлечение жанров из `deploy/discovery-providers.mjs`. Фильтрация и ID кандидатов адаптированы для ListenBrainz. |
 | `src/audio.mjs` | Валидация фрагментов, нарезка и звуковая волна из `deploy/discovery.mjs`. |
 | `worker/` | `discovery/worker.py`, `audio_features.py`, `text_normalization.py`. CLAP, Music-CLAP, темп, оценка вокала и локальный перевод с русского. Модели загружаются с фиксированных ревизий в режиме `weights_only` из файлов, опубликованных в указанных ревизиях. |
