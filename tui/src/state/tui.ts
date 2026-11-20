@@ -41,7 +41,7 @@ export function createTuiState(initialCore: MusicCore) {
 
   const infoTab = createMemo(() => {
     const current = tab()
-    return isSearchTab(current) ? undefined : current
+    return isSearchTab(current) || current === "Providers" ? undefined : current
   })
 
   const view = () => search.views[searchTab() ?? "Discovery"]
@@ -187,6 +187,13 @@ export function createTuiState(initialCore: MusicCore) {
     else toggleHelp()
   }
 
+  function footerHint() {
+    if (setupEditor.isOpen()) return "Tab fields"
+    if (overlay()) return "Esc back"
+
+    return layout.footerHint(tab())
+  }
+
   const quit = () => renderer.destroy()
 
   useTuiKeyboard({
@@ -206,15 +213,15 @@ export function createTuiState(initialCore: MusicCore) {
     query: () => view().query,
     submitCurrentQuery: () => submit(view().query),
     searchPlaceholder: () => tab() === "Library" ? "Filter library" : "Search tracks",
-    showSearchSettings: () => !reloading() && (Boolean(core().error) || !core().library.length && searchTab() === "Discovery"),
+    showSearchSettings: () => searchTab() === "Discovery" && !reloading() && !core().library.length,
     showProviderSetup: () => searchTab() === "Discovery" && !core().library.length && !setup.onlineEnabled(),
     openProviders,
 
     tableLabel: () => searchTableLabel(core(), searchTab() ?? "Discovery", view(), {
-      pending: search.pending(), reloading: reloading(), catalogStatus: info.catalogStatus(), count: rows().length,
+      pending: search.pending(), reloading: reloading(), count: rows().length,
     }),
 
-    footerHint: () => setupEditor.isOpen() ? "Tab fields" : overlay() ? "Esc back" : layout.footerHint(),
+    footerHint,
     footerActionLabel: () => setupEditor.isOpen() || overlay() ? "Back" : "? keys",
   }
 }

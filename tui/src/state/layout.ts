@@ -1,10 +1,6 @@
 import { useTerminalDimensions } from "@opentui/solid"
-import { fullTabGroups, layout, splitTabGroups, tabs } from "../constants/tui"
+import { fullTabGroups, layout, splitTabGroups } from "../constants/tui"
 import type { Tab } from "../types/tui"
-
-export function numberedTabLabel(tab: Tab) {
-  return `${tabs.indexOf(tab) + 1} ${tab}`
-}
 
 export function useTuiLayout() {
   const size = useTerminalDimensions()
@@ -12,7 +8,12 @@ export function useTuiLayout() {
   const height = () => size().height
   const fullTabs = () => width() >= layout.fullTabsWidth
 
-  function footerHint() {
+  function footerHint(tab: Tab) {
+    if (tab === "Providers") {
+      if (width() >= layout.fullFooterWidth) return "l toggle   t test   ↑↓ scroll"
+      return width() >= layout.compactFooterWidth ? "l / t   ↑↓" : "l / t"
+    }
+
     if (width() >= layout.fullFooterWidth) return "Tab switch   / search   ↑↓ move"
     return width() >= layout.compactFooterWidth ? "Tab / ↑↓" : "Tab /"
   }
@@ -25,13 +26,14 @@ export function useTuiLayout() {
 
     compactTabs: () => width() < layout.compactTabsWidth || (height() < layout.compactTabsHeight && !fullTabs()),
     tabGroups: () => fullTabs() ? fullTabGroups : splitTabGroups,
-    tabLabel: (tab: Tab) => fullTabs() ? numberedTabLabel(tab) : tab,
 
     searchMargin: () => height() >= layout.searchMarginHeight ? 1 : 0,
     infoPadding: () => height() >= layout.infoPaddingHeight ? 1 : 0,
 
     searchLabel: () => width() >= layout.searchLabelWidth ? "Search ↵" : "↵",
     reloadLabel: () => width() >= layout.reloadLabelWidth ? "r Reload catalog" : "r Reload",
+    providerColumns: () => width() >= layout.providerColumnsWidth,
+    providerTestLabel: () => width() >= layout.providerActionLabelWidth ? "Test connection" : "Test",
     footerHint,
   }
 }

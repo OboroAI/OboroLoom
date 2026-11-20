@@ -1,7 +1,7 @@
 import { createSignal, onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
 import { historyLimit, searchTabs } from "../constants/tui"
-import { errorMessage, matchCount, singleLine } from "../format"
+import { countLabel, errorMessage, matchCount, singleLine } from "../format"
 import type { Accessor } from "solid-js"
 import type { MusicCore } from "../types/core"
 import type { DiscoveryRun, SearchHistoryEntry, SearchStatus, SearchTab, SearchView } from "../types/tui"
@@ -90,17 +90,20 @@ export function createSearchState(core: Accessor<MusicCore>) {
 }
 
 export function searchTableLabel(core: MusicCore, page: SearchTab, view: SearchView, options: SearchStatus) {
-  if (options.reloading) return options.catalogStatus
+  if (options.reloading) return page === "Library" ? "Refreshing library…" : "Reloading catalog…"
   if (options.pending) return "Searching Music Core…"
 
   if (view.notice) return view.notice
   if (view.results?.length === 0) return "No matches. Try another query."
   if (view.submitted) return `${matchCount(options.count)} · ${singleLine(view.submitted)}`
 
-  const online = page === "Discovery" && core.discovery.settings.listenBrainz
-  if (core.error && !online) return core.error
-  if (online && !core.library.length) return 'Try "ambient" or "jazz" with ListenBrainz.'
-  if (!core.library.length) return "No tracks yet."
+  const trackCount = core.library.length
+  if (page === "Library") return trackCount ? countLabel(trackCount, "track") : "No tracks yet."
 
-  return page === "Library" ? options.catalogStatus : "Search by title, artist, album or genre."
+  if (core.discovery.settings.listenBrainz && !trackCount) return 'Try "ambient" or "jazz" with ListenBrainz.'
+  if (core.error) return core.error
+  if (core.catalog === "missing") return "No catalog yet."
+  if (!trackCount) return "No tracks yet."
+
+  return "Search by title, artist, album or genre."
 }

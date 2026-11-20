@@ -6,7 +6,7 @@ import { loadMusicCore } from "../src/core"
 import { App } from "../src/tui"
 import { waitForUpdate, withCleanConfig } from "../test-support/app"
 
-test("ListenBrainz can be verified, enabled and searched before connecting music", async () => {
+test("ListenBrainz starts enabled and can be verified, searched and disabled before connecting music", async () => {
   const recording = "00000000-0000-0000-0000-000000000001"
   async function fetchRecording(input: Parameters<typeof fetch>[0]) {
     const url = new URL(String(input))
@@ -30,17 +30,16 @@ test("ListenBrainz can be verified, enabled and searched before connecting music
   try {
     await withCleanConfig(async () => {
       const core = await loadMusicCore()
-      await using ui = await testRender(() => <App core={core} />, { width: 80, height: 16 })
+      await using ui = await testRender(() => <App core={core} />, { width: 84, height: 16, useMouse: true })
 
       ui.mockInput.pressKey("5")
-      await ui.waitForFrame((frame) => frame.includes("ListenBrainz · Off") && frame.includes("Local tracks · No catalog yet"))
+      const providers = await ui.waitForFrame((frame) => /ListenBrainz +On/.test(frame) && frame.includes("Test connection"))
       expect(requests).not.toHaveBeenCalled()
 
-      ui.mockInput.pressKey("t")
+      const testRow = providers.split("\n").findIndex((line) => line.includes("Test connection"))
+      const testColumn = providers.split("\n")[testRow].indexOf("Test connection")
+      await ui.mockMouse.click(testColumn, testRow)
       await waitForUpdate(ui, "Connected · 1 sample match")
-      ui.mockInput.pressKey("l")
-      await waitForUpdate(ui, "ListenBrainz · Enabled")
-
       ui.mockInput.pressKey("1")
       await ui.waitForFrame((frame) => frame.includes('Try "ambient" or "jazz"'))
       ui.mockInput.pressKey("/")
@@ -57,6 +56,12 @@ test("ListenBrainz can be verified, enabled and searched before connecting music
       const connected = await reopened.addTrack({ title: "Local Drone", artist: "Aster", genre: "ambient" })
       const results = await connected.search({ text: "ambient" })
       expect(results.results.map(({ title }) => title).sort()).toEqual(["Distant Signal", "Local Drone"])
+
+      ui.mockInput.pressKey("5")
+      await ui.waitForFrame((frame) => /ListenBrainz +On/.test(frame))
+      ui.mockInput.pressKey("l")
+      await waitForUpdate(ui, "Enable")
+      expect((await loadMusicCore()).discovery.settings.listenBrainz).toBe(false)
     })
   } finally {
     requests.mockRestore()
@@ -97,7 +102,8 @@ test.skipIf(process.platform === "win32")("model setup works without a catalog a
 
     const audio = join(directory, "local.wav")
     await Bun.write(audio, "Test audio bytes")
-    const connected = await reopened.addTrack({ title: "Night Field", artist: "Aster", file: audio })
+    const offlineCore = await reopened.configure({ listenBrainz: false })
+    const connected = await offlineCore.addTrack({ title: "Night Field", artist: "Aster", file: audio })
 
     try {
       const search = await connected.search({ text: "ambient" })

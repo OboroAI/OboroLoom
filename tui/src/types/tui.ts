@@ -7,7 +7,7 @@ import type { MusicCore, SearchResponse, Track } from "./core"
 
 export type Tab = typeof tabs[number]
 export type SearchTab = typeof searchTabs[number]
-export type InfoTab = Exclude<Tab, SearchTab>
+export type InfoTab = Exclude<Tab, SearchTab | "Providers">
 export type Overlay = "help" | "track"
 export type SetupFormMode = keyof typeof setupForms
 export type SetupFormField = typeof setupForms[SetupFormMode]["fields"][number]["key"]
@@ -26,7 +26,6 @@ export interface SearchView {
 export interface SearchStatus {
   pending: boolean
   reloading: boolean
-  catalogStatus: string
   count: number
 }
 
@@ -53,7 +52,16 @@ export interface ButtonProps {
   label: string
   action: () => void
   active?: boolean
+  disabled?: boolean
   width?: number
+}
+
+export interface ProviderCardProps {
+  title: string
+  description: string
+  enabled: boolean
+  children?: JSX.Element
+  columns: boolean
 }
 
 export type TuiState = ReturnType<typeof createTuiState>

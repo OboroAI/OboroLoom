@@ -2,6 +2,7 @@ import { createCliRenderer } from "@opentui/core"
 import { render } from "@opentui/solid"
 import { For, Match, Show, Switch } from "solid-js"
 import { InfoPane } from "./components/InfoPane"
+import { ProvidersPane } from "./components/ProvidersPane"
 import { SearchPane } from "./components/SearchPane"
 import { SetupEditor } from "./components/SetupEditor"
 import { TabBar } from "./components/TabBar"
@@ -45,6 +46,7 @@ export function App(props: AppProps) {
         </Match>
 
         <Match when={state.searchTab()}><SearchPane state={state} /></Match>
+        <Match when={state.tab() === "Providers"}><ProvidersPane state={state} /></Match>
         <Match when={state.infoTab()} keyed>{(tab) => <InfoPane state={state} tab={tab} />}</Match>
       </Switch>
 

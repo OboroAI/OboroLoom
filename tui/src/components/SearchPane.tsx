@@ -27,12 +27,12 @@ export function SearchPane({ state }: StateProps) {
 
       <Show when={state.showSearchSettings()}>
         <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>
-          <Button label="6 Settings" action={state.openSettings} />
+          <Button label="Settings" action={state.openSettings} />
         </box>
       </Show>
       <Show when={state.showProviderSetup()}>
         <box paddingX={1}>
-          <Action label="5 Providers" action={state.openProviders} />
+          <Action label="Providers" action={state.openProviders} />
         </box>
       </Show>
       <Show when={state.searchTab() === "Library" && state.canAddTrack()}>

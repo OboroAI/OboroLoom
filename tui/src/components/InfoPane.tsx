@@ -4,7 +4,6 @@ import { colors } from "../constants/tui"
 import type { InfoPaneProps } from "../types/tui"
 import { Button, Line } from "./controls"
 import { ModelPane } from "./ModelPane"
-import { ProvidersPane } from "./ProvidersPane"
 
 export function InfoPane({ state, tab }: InfoPaneProps) {
   const { info, layout } = state
@@ -31,10 +30,6 @@ export function InfoPane({ state, tab }: InfoPaneProps) {
 
         <Match when={tab === "Model"}>
           <ModelPane state={state} />
-        </Match>
-
-        <Match when={tab === "Providers"}>
-          <ProvidersPane state={state} />
         </Match>
 
         <Match when={tab === "Settings"}>

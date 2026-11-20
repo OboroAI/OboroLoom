@@ -16,7 +16,7 @@ export const modelCacheDirectory = fileURLToPath(new URL("../../../worker/.cache
 export const discoveryProbe = "ambient"
 
 export const defaultDiscoverySettings = {
-  listenBrainz: false,
+  listenBrainz: true,
   model: "metadata",
   depth: "balanced",
 } as const

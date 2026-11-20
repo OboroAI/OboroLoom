@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { testRender } from "@opentui/solid"
+import { defaultDiscoverySettings } from "../src/constants/discovery"
 import { loadMusicCore } from "../src/core"
+import { saveDiscoverySettings } from "../src/discovery-settings"
 import { App } from "../src/tui"
 import type { SearchResponse, Track } from "../src/types/core"
 import { withCleanConfig } from "../test-support/app"
@@ -12,6 +14,7 @@ const secondTrack = { id: "2", title: "Glass Skylight", artist: "Quarry", genre:
 async function withCatalog(entries: Track[], run: (path: string) => Promise<void>) {
   await withCleanConfig(async (directory) => {
     const path = join(directory, "catalog.json")
+    await saveDiscoverySettings({ ...defaultDiscoverySettings, listenBrainz: false })
     await Bun.write(path, JSON.stringify(entries))
     await run(path)
   })
@@ -147,13 +150,14 @@ test("information tabs reflect completed Discovery searches and the configured c
       && frame.includes("1 candidate") && frame.includes("Audio analyzed · 0"))
 
     ui.mockInput.pressKey("5")
-    await ui.waitForFrame((frame) => frame.includes("Local tracks · 2 tracks") && frame.includes("Used in last search · Local tracks"))
+    await ui.waitForFrame((frame) => /Local tracks +On/.test(frame) && frame.includes("Used in last search · Local tracks"))
 
     ui.mockInput.pressKey("6")
     await ui.waitForFrame((frame) => frame.includes(path) && frame.includes("Source · --catalog") && frame.includes("TUI ·"))
 
     ui.resize(27, 8)
-    await ui.waitForFrame((frame) => frame.includes("r Reload") && !frame.includes("TUI ·"))
+    const compact = await ui.waitForFrame((frame) => frame.includes("r Reload") && !frame.includes("TUI ·"))
+    expect(compact.split("\n")[1]).toContain("‹  Settings  ›")
     ui.mockInput.pressKey("END")
     await ui.waitForFrame((frame) => frame.includes("Source · --catalog") && frame.includes("TUI ·"))
   })
@@ -178,7 +182,17 @@ test("catalog reload propagates disk errors and replaces tracks and search stati
     await ui.waitForFrame((frame) => frame.includes("invalid JSON"))
 
     ui.mockInput.pressKey("5")
-    await ui.waitForFrame((frame) => frame.includes("Local tracks · Load error"))
+    await ui.waitForFrame((frame) => frame.includes("ListenBrainz") && frame.includes("Test connection"))
+    ui.mockInput.pressKey("END")
+    const providers = await ui.waitForFrame((frame) => /Local tracks +On/.test(frame))
+    expect(providers).not.toMatch(/Load error|invalid JSON/)
+
+    ui.mockInput.pressKey("2")
+    const emptyLibrary = await ui.waitForFrame((frame) => frame.includes("Filter library") && frame.includes("No tracks yet."))
+    expect(emptyLibrary).not.toContain("invalid JSON")
+
+    ui.mockInput.pressKey("1")
+    await ui.waitForFrame((frame) => frame.includes("invalid JSON"))
 
     await Bun.write(path, JSON.stringify([secondTrack]))
     ui.mockInput.pressKey("6")

@@ -9,10 +9,12 @@ export function Line(props: LineProps) {
 }
 
 export function Button(props: ButtonProps) {
-  return <box backgroundColor={props.active ? colors.accent : colors.panel} height={1}
+  return <box backgroundColor={props.disabled ? colors.background : props.active ? colors.accent : colors.panel} height={1}
     width={props.width} paddingX={1} flexShrink={0} overflow="hidden"
-    onMouseDown={onLeftClick(() => props.action(), true)}>
-    <Line color={props.active ? colors.background : colors.muted}>{props.label}</Line>
+    onMouseDown={onLeftClick(() => {
+      if (!props.disabled) props.action()
+    }, true)}>
+    <Line color={props.active && !props.disabled ? colors.background : colors.muted}>{props.label}</Line>
   </box>
 }
 

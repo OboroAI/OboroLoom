@@ -15,7 +15,7 @@ export const layout = {
   minWidth: 22,
   minHeight: 8,
 
-  fullTabsWidth: 68,
+  fullTabsWidth: 56,
   compactTabsWidth: 28,
   compactTabsHeight: 10,
 
@@ -26,6 +26,9 @@ export const layout = {
   headerStatusWidth: 39,
   searchLabelWidth: 40,
   reloadLabelWidth: 34,
+  providerColumnsWidth: 82,
+  providerContentWidth: 94,
+  providerActionLabelWidth: 26,
 
   fullFooterWidth: 53,
   compactFooterWidth: 26,

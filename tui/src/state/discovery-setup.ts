@@ -21,11 +21,13 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
   const usesModel = () => activeModel() !== "metadata"
   const modelLabel = () => modelChoices.find(({ id }) => id === activeModel())?.label
   const clearAudio = () => setAudioMessage("")
+  const canConfigure = () => !saving() && !blocked()
+  const canRunJob = () => !job() && canConfigure()
 
   onCleanup(() => job()?.controller.abort())
 
   async function configure(patch: Partial<DiscoverySettings>) {
-    if (saving() || blocked()) return
+    if (!canConfigure()) return
 
     setSaving(true)
     setError(undefined)
@@ -52,7 +54,7 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
   }
 
   async function run(area: SetupArea, label: string, task: (signal: AbortSignal) => Promise<string>) {
-    if (job() || saving() || blocked()) return
+    if (!canRunJob()) return
 
     const setMessage = area === "Providers" ? setProviderMessage : setAudioMessage
     const controller = new AbortController()
@@ -99,7 +101,8 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
     error: () => error() ?? core().discovery.error,
     running: (area: SetupArea) => job()?.area === area,
     onlineEnabled: () => settings().listenBrainz,
-    providerToggleLabel: () => settings().listenBrainz ? "l Disable ListenBrainz" : "l Enable ListenBrainz",
+    canConfigure, canRunJob,
+    providerToggleLabel: () => settings().listenBrainz ? "Disable" : "Enable",
     waitingForAudio: () => usesModel() && !core().hasAudio,
     depthLabel: () => `d Depth · ${settings().depth}`,
     runtimeRows: createMemo(() => {

@@ -11,20 +11,26 @@ test("first run exposes every tab and can create a local catalog from Library", 
     expect(core.catalog).toBe("missing")
 
     await using ui = await testRender(() => <App core={core} />, { width: 100, height: 18 })
-    const discovery = await ui.waitForFrame((frame) => frame.includes("No tracks yet."))
+    const discovery = await ui.waitForFrame((frame) => frame.includes('Try "ambient" or "jazz" with ListenBrainz.'))
     expect(discovery).toContain("Music Core · Ready")
     expect(discovery).not.toContain("File missing")
+    expect(discovery.split("\n")[1]).toContain("Discovery  Library  Memory  Model  Providers  Settings")
 
     ui.mockInput.pressKey("3")
     await ui.waitForFrame((frame) => frame.includes("Searches this session"))
     ui.mockInput.pressKey("4")
     await ui.waitForFrame((frame) => frame.includes("Mode · Catalog metadata"))
     ui.mockInput.pressKey("5")
-    await ui.waitForFrame((frame) => frame.includes("Local tracks · No catalog yet"))
+    const providers = await ui.waitForFrame((frame) => /ListenBrainz +On/.test(frame) && /Local tracks +On/.test(frame))
+    expect(providers).toMatch(/^ Providers +$/m)
+    expect(providers).not.toMatch(/No catalog yet|No login|Catalog settings/)
+
     ui.mockInput.pressKey("6")
-    await ui.waitForFrame((frame) => frame.includes("c Connect catalog") && frame.includes("a Add track"))
+    await ui.waitForFrame((frame) => frame.includes("Catalog · No catalog yet")
+      && frame.includes("c Connect catalog") && frame.includes("a Add track"))
     ui.mockInput.pressKey("2")
-    await ui.waitForFrame((frame) => frame.includes("Filter library") && frame.includes("No tracks yet."))
+    const library = await ui.waitForFrame((frame) => frame.includes("Filter library") && frame.includes("No tracks yet."))
+    expect(library).not.toContain("No catalog yet")
 
     ui.mockInput.pressKey("a")
     await ui.waitForFrame((frame) => frame.includes("Save track"))
@@ -53,7 +59,7 @@ test("first run exposes every tab and can create a local catalog from Library", 
 
     const reopened = await loadMusicCore()
     expect(reopened.library).toHaveLength(1)
-    expect((await reopened.search({ text: "jazz" })).results[0]?.title).toBe("First Recording")
+    expect((await reopened.filter("jazz", new AbortController().signal))[0]?.title).toBe("First Recording")
   })
 })
 
