@@ -1,25 +1,20 @@
 #!/usr/bin/env python3
-"""Local CLAP embedding service for text and audio."""
+"""CLAP embedding engine for text and audio."""
 
 from __future__ import annotations
 
-import argparse
 import hashlib
-import hmac
 import json
 import logging
 import math
 import os
 from pathlib import Path
 import shutil
-import socket
 import subprocess
 import tempfile
 import threading
 import time
 from dataclasses import dataclass
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
 from audio_features import estimate_tempo
 from text_normalization import LocalTranslator, TRANSLATOR, checked_inputs, clean_text, text_language
 
@@ -66,36 +61,31 @@ class WorkerError(Exception):
 
 @dataclass(frozen=True)
 class Config:
-    token: str
-    host: str = "localhost"
-    port: int = 8765
     device: str = "cpu"
     cache: Path = Path(__file__).resolve().parent / ".cache" / "huggingface"
     ffmpeg: str = "ffmpeg"
     ffprobe: str = "ffprobe"
     audio_tmp: Path = Path(__file__).resolve().parent / ".runtime" / "audio-tmp"
     decode_timeout: int = 30
-    read_timeout: int = 30
     threads: int = 4
+    offline: bool = True
 
     @classmethod
-    def from_environment(cls):
+    def from_environment(cls, *, offline=True, **options):
         config = cls(
-            token=os.environ.get("OBORO_WORKER_TOKEN", ""),
-            port=int(os.environ.get("OBORO_WORKER_PORT", "8765")),
+            offline=offline,
             device=os.environ.get("OBORO_DEVICE", "cpu"),
             cache=Path(os.environ.get("OBORO_MODEL_CACHE", str(cls.cache))).expanduser(),
             ffmpeg=os.environ.get("OBORO_FFMPEG", "ffmpeg"),
             ffprobe=os.environ.get("OBORO_FFPROBE", "ffprobe"),
             audio_tmp=Path(os.environ.get("OBORO_AUDIO_TMP", str(cls.audio_tmp))).expanduser(),
             threads=int(os.environ.get("OBORO_TORCH_THREADS", "4")),
+            **options,
         )
-        if len(config.token) < 24 or any(not 33 <= ord(character) <= 126 for character in config.token):
-            raise ValueError("OBORO_WORKER_TOKEN must contain at least 24 non-whitespace ASCII characters")
         if config.device not in ("cpu", "mps"):
             raise ValueError("OBORO_DEVICE must be cpu or mps")
-        if not 1 <= config.port <= 65535 or not 1 <= config.threads <= 32:
-            raise ValueError("Invalid worker port or thread count")
+        if not 1 <= config.threads <= 32:
+            raise ValueError("OBORO_TORCH_THREADS must be between 1 and 32")
         if not config.cache.is_absolute():
             raise ValueError("OBORO_MODEL_CACHE must be an absolute path")
         validate_audio_tmp(config.audio_tmp)
@@ -236,9 +226,8 @@ class EmbeddingEngine:
         self._status_lock = threading.Lock()
         self._status = {name: {"state": "unloaded", "error": None} for name in MODELS}
         self._translator_status = {"state": "unloaded", "error": None}
-        self._translator = LocalTranslator(config.cache, config.device, WorkerError, self._mark_translator)
+        self._translator = LocalTranslator(config.cache, config.device, WorkerError, self._mark_translator, offline=config.offline)
         self._vocal_prototypes = {}
-        self.gate = threading.BoundedSemaphore(1)
         self.started = time.monotonic()
 
     def health(self):
@@ -263,6 +252,15 @@ class EmbeddingEngine:
             "uptimeSeconds": round(time.monotonic() - self.started),
         }
 
+    def warmup(self, target):
+        names = [*MODELS, "translator"] if target == "all" else [target]
+        for name in names:
+            if name == "translator":
+                self._runtime()
+                self._translator.load()
+            else:
+                self._load(name)
+
     def _mark(self, name, state, error=None):
         with self._status_lock:
             self._status[name] = {"state": state, "error": error}
@@ -280,6 +278,9 @@ class EmbeddingEngine:
             os.environ["HF_HUB_CACHE"] = str(cache / "hub")
             os.environ["HF_MODULES_CACHE"] = str(cache / "modules")
             os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+            os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
+            if self.config.offline:
+                os.environ["HF_HUB_OFFLINE"] = "1"
             os.environ["TOKENIZERS_PARALLELISM"] = "false"
             import torch
             import numpy as np
@@ -302,7 +303,8 @@ class EmbeddingEngine:
             torch = self._runtime()
             from transformers import ClapModel, ClapProcessor
             spec = MODELS[name]
-            kwargs = {"revision": spec["revision"], "cache_dir": str(self.config.cache / "hub")}
+            kwargs = {"revision": spec["revision"], "cache_dir": str(self.config.cache / "hub"),
+                      "local_files_only": self.config.offline}
             processor = ClapProcessor.from_pretrained(spec["id"], **kwargs)
             model = ClapModel.from_pretrained(spec["id"], weights_only=True, use_safetensors=False, **kwargs)
             model.eval().to(device=self.config.device, dtype=torch.float32)
@@ -311,11 +313,13 @@ class EmbeddingEngine:
             LOG.info("model_ready model=%s seconds=%.2f", name, time.monotonic() - started)
             return processor, model
         except Exception as exc:
-            self._mark(name, "error", "Model could not be loaded; check the worker log")
+            message = ("Model could not be loaded from the local cache; check installed dependencies and pinned weights"
+                       if self.config.offline else "Model could not be loaded; check the worker log")
+            self._mark(name, "error", message)
             LOG.exception("model_load_failed model=%s", name)
             if isinstance(exc, WorkerError):
                 raise
-            raise WorkerError("model_unavailable", "Model could not be loaded; check the worker log", 503) from exc
+            raise WorkerError("model_unavailable", message, 503) from exc
 
     def _result(self, name, vector, started, **extra):
         spec = MODELS[name]
@@ -414,169 +418,6 @@ class EmbeddingEngine:
                             audioSha256=hashlib.sha256(payload).hexdigest())
 
 
-class WorkerHTTPServer(ThreadingHTTPServer):
-    daemon_threads = True
-    allow_reuse_address = True
-
-    def __init__(self, config, engine=None):
-        self.config = config
-        self.engine = engine or EmbeddingEngine(config)
-        # Bound socket handler count, including unauthenticated or slow uploads.
-        self.connections = threading.BoundedSemaphore(8)
-        super().__init__((config.host, config.port), WorkerHandler)
-
-    def process_request(self, request, client_address):
-        if not self.connections.acquire(blocking=False):
-            try:
-                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-            finally:
-                self.shutdown_request(request)
-            return
-        try:
-            super().process_request(request, client_address)
-        except Exception:
-            self.connections.release()
-            raise
-
-    def process_request_thread(self, request, client_address):
-        try:
-            super().process_request_thread(request, client_address)
-        finally:
-            self.connections.release()
-
-
-class WorkerHandler(BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"
-    server_version = "OboroWorker/3"
-
-    def setup(self):
-        super().setup()
-        self.connection.settimeout(self.server.config.read_timeout)
-
-    def log_message(self, fmt, *args):
-        # Never log request bodies, tokens, full request targets or query strings.
-        pass
-
-    def _json(self, status, payload):
-        body = json.dumps(payload, allow_nan=False, separators=(",", ":")).encode()
-        self.close_connection = True
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Connection", "close")
-        if status == 429:
-            self.send_header("Retry-After", "2")
-        self.end_headers()
-        self.wfile.write(body)
-
-    def _authorized(self):
-        # The worker is a local service for non-browser clients.
-        if self.headers.get("Origin"):
-            raise WorkerError("forbidden_origin", "Use a local non-browser client", 403)
-        expected = "Bearer " + self.server.config.token
-        provided = self.headers.get("Authorization", "")
-        if not hmac.compare_digest(provided.encode(), expected.encode()):
-            raise WorkerError("unauthorized", "Worker authentication required", 401)
-
-    def _body(self, limit):
-        if self.headers.get("Transfer-Encoding"):
-            raise WorkerError("unsupported_encoding", "Use a bounded Content-Length body", 400)
-        lengths = self.headers.get_all("Content-Length", [])
-        if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdecimal():
-            raise WorkerError("length_required", "A valid Content-Length is required", 411)
-        length = int(lengths[0])
-        if length <= 0:
-            raise WorkerError("empty_body", "Request body is empty", 400)
-        if length > limit:
-            raise WorkerError("body_too_large", "Request body exceeds the size limit", 413)
-        body = self.rfile.read(length)
-        if len(body) != length:
-            raise WorkerError("incomplete_body", "Request body was interrupted", 400)
-        return body
-
-    def do_GET(self):
-        self._handle(False)
-
-    def do_POST(self):
-        self._handle(True)
-
-    def _handle(self, post):
-        gate = False
-        try:
-            self._authorized()
-            route = urlsplit(self.path)
-            if not post and route.path == "/health" and not route.query:
-                self._json(200, self.server.engine.health())
-                return
-            if not post or route.path not in ("/embed/text", "/embed/audio"):
-                raise WorkerError("not_found", "Unknown worker endpoint", 404)
-            gate = self.server.engine.gate.acquire(blocking=False)
-            if not gate:
-                raise WorkerError("worker_busy", "Another embedding is running", 429)
-            content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
-            if route.path == "/embed/text":
-                if route.query or content_type != "application/json":
-                    raise WorkerError("invalid_request", "Use application/json with no query string", 415)
-                try:
-                    payload = json.loads(self._body(MAX_JSON_BYTES))
-                except (ValueError, UnicodeError) as exc:
-                    raise WorkerError("invalid_json", "The request body is not valid JSON") from exc
-                if not isinstance(payload, dict) or "text" not in payload or set(payload) - {"text", "model"}:
-                    raise WorkerError("invalid_request", "Expected a JSON object containing text and optional model")
-                if "model" in payload:
-                    if not isinstance(payload["model"], str) or payload["model"] not in TEXT_MODELS:
-                        raise WorkerError("invalid_model", "Text model must be clap or music-clap")
-                    result = self.server.engine.embed_text(payload["text"], payload["model"])
-                else:
-                    result = self.server.engine.embed_text(payload["text"])
-            else:
-                query = parse_qs(route.query, keep_blank_values=True)
-                if set(query) != {"model"} or len(query["model"]) != 1 or query["model"][0] not in MODELS:
-                    raise WorkerError("invalid_model", "Use exactly one known model key")
-                if not (content_type.startswith("audio/") or content_type == "application/octet-stream"):
-                    raise WorkerError("invalid_content_type", "Send binary audio with an audio/* content type", 415)
-                result = self.server.engine.embed_audio(self._body(MAX_AUDIO_BYTES), query["model"][0])
-            self._json(200, result)
-        except WorkerError as exc:
-            self._json(exc.status, {"error": {"code": exc.code, "message": str(exc)}})
-        except (socket.timeout, TimeoutError):
-            self._json(408, {"error": {"code": "request_timeout", "message": "Request body timed out"}})
-        except (BrokenPipeError, ConnectionResetError):
-            pass
-        except Exception:
-            LOG.exception("embedding_request_failed")
-            self._json(500, {"error": {"code": "embedding_failed", "message": "Embedding failed; check the worker log"}})
-        finally:
-            if gate:
-                self.server.engine.gate.release()
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--warmup", choices=(*MODELS, "translator", "all"),
-                        help="Load/download pinned models before listening")
-    args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    config = Config.from_environment()
-    engine = EmbeddingEngine(config)
-    if args.warmup:
-        names = list(MODELS) + ["translator"] if args.warmup == "all" else [args.warmup]
-        for name in names:
-            if name == "translator":
-                engine._runtime()
-                engine._translator.load()
-            else:
-                engine._load(name)
-    server = WorkerHTTPServer(config, engine)
-    LOG.info("listening host=%s port=%s device=%s", config.host, config.port, config.device)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.server_close()
-
-
 if __name__ == "__main__":
+    from http_server import main
     main()

@@ -17,8 +17,9 @@ from unittest.mock import patch
 import wave
 
 from worker import (Config, EmbeddingEngine, MAX_AUDIO_BYTES, MODELS, WorkerError,
-                    WorkerHTTPServer, chunk_starts, decode_audio, decode_audio_segments,
+                    chunk_starts, decode_audio, decode_audio_segments,
                     normalize, segment_plan)
+from http_server import HttpConfig, WorkerHTTPServer
 
 
 TOKEN = secrets.token_urlsafe(32)
@@ -49,17 +50,18 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(chunk_starts(15, 10, 5), [0, 5])
         self.assertEqual(chunk_starts(13, 10, 5), [0, 3])
 
-    def test_environment_requires_credentials_and_absolute_cache(self):
+    def test_http_requires_credentials_and_cache_is_absolute(self):
         with patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(Config.from_environment().offline)
             with self.assertRaises(ValueError):
-                Config.from_environment()
+                HttpConfig.from_environment()
         with patch.dict(os.environ, {"OBORO_WORKER_TOKEN": TOKEN,
                                     "OBORO_MODEL_CACHE": "relative/cache"}, clear=True):
             with self.assertRaises(ValueError):
                 Config.from_environment()
 
     def test_health_is_lazy(self):
-        engine = EmbeddingEngine(Config(token=TOKEN))
+        engine = EmbeddingEngine(Config())
         self.assertIsNone(engine._torch)
         self.assertEqual(engine.health()["models"]["clap"]["state"], "unloaded")
         self.assertEqual(engine.health()["limits"]["audioSeconds"], 60)
@@ -69,7 +71,7 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(engine.health()["translator"]["state"], "unloaded")
 
     def test_ffmpeg_resamples_and_caps_audio_duration(self):
-        audio = decode_audio(wav_fixture(seconds=90), 24000, Config(token=TOKEN))
+        audio = decode_audio(wav_fixture(seconds=90), 24000, Config())
         self.assertEqual(len(audio), 60 * 24000)
         self.assertTrue(all(math.isfinite(float(x)) for x in audio))
 
@@ -85,7 +87,7 @@ class UnitTests(unittest.TestCase):
     def test_ffmpeg_samples_late_audio_and_reports_exact_pcm_provenance(self):
         import numpy as np
         payload = wav_fixture(seconds=90, changing=True)
-        segments, analysis = decode_audio_segments(payload, 24000, Config(token=TOKEN))
+        segments, analysis = decode_audio_segments(payload, 24000, Config())
         self.assertEqual([x["startSeconds"] for x in analysis["segments"]], [0, 16, 32, 48, 64, 80])
         self.assertEqual(analysis["sourceDurationSeconds"], 90)
         self.assertEqual(analysis["analyzedDurationSeconds"], 60)
@@ -97,7 +99,7 @@ class UnitTests(unittest.TestCase):
         self.assertAlmostEqual(dominant_frequency(segments[-1]), 880)
 
     def test_silent_intro_does_not_hide_music_later_in_selected_file(self):
-        _, analysis = decode_audio_segments(wav_fixture(seconds=90, quiet_intro=30), 24000, Config(token=TOKEN))
+        _, analysis = decode_audio_segments(wav_fixture(seconds=90, quiet_intro=30), 24000, Config())
         self.assertEqual(analysis["analyzedDurationSeconds"], 40)
         self.assertEqual([x["startSeconds"] for x in analysis["segments"]], [32, 48, 64, 80])
         self.assertEqual([x["reason"] for x in analysis["skippedSegments"]], ["silent", "silent"])
@@ -109,14 +111,14 @@ class UnitTests(unittest.TestCase):
                 output = Path(directory) / ("fixture." + extension)
                 subprocess.run(["ffmpeg", "-v", "error", "-i", "pipe:0", "-c:a", codec, str(output)],
                                input=wav_fixture(seconds=25), check=True, capture_output=True)
-                segments, analysis = decode_audio_segments(output.read_bytes(), 24000, Config(token=TOKEN))
+                segments, analysis = decode_audio_segments(output.read_bytes(), 24000, Config())
                 self.assertEqual(len(segments), 3)
                 self.assertEqual(analysis["segments"][-1]["startSeconds"], 20)
                 self.assertGreater(analysis["analyzedDurationSeconds"], 24.5)
 
     def test_temporary_audio_is_cleaned_after_success_and_decoder_failure(self):
         with tempfile.TemporaryDirectory() as directory:
-            config = Config(token=TOKEN, audio_tmp=Path(directory))
+            config = Config(audio_tmp=Path(directory))
             decode_audio(wav_fixture(), 24000, config)
             self.assertEqual(list(Path(directory).iterdir()), [])
             with self.assertRaises(WorkerError):
@@ -125,13 +127,13 @@ class UnitTests(unittest.TestCase):
 
     def test_decoder_rejects_relative_temp_directory(self):
         with self.assertRaises(ValueError):
-            decode_audio(wav_fixture(), 24000, Config(token=TOKEN, audio_tmp=Path("relative/tmp")))
+            decode_audio(wav_fixture(), 24000, Config(audio_tmp=Path("relative/tmp")))
 
     def test_decode_deadline_covers_probe_and_all_windows(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch("worker.subprocess.run", side_effect=subprocess.TimeoutExpired("ffprobe", 30)):
                 with self.assertRaises(WorkerError) as error:
-                    decode_audio(wav_fixture(), 24000, Config(token=TOKEN, audio_tmp=Path(directory)))
+                    decode_audio(wav_fixture(), 24000, Config(audio_tmp=Path(directory)))
             self.assertEqual(error.exception.code, "decode_timeout")
             self.assertEqual(list(Path(directory).iterdir()), [])
 
@@ -139,14 +141,14 @@ class UnitTests(unittest.TestCase):
         for payload, code in [(wav_fixture(silent=True), "silent_audio"),
                               (b"this is not audio", "invalid_audio")]:
             with self.assertRaises(WorkerError) as error:
-                decode_audio(payload, 48000, Config(token=TOKEN))
+                decode_audio(payload, 48000, Config())
             self.assertEqual(error.exception.code, code)
 
     def test_ffmpeg_cannot_resolve_playlist_files_or_network_urls(self):
         # Playlist bytes must not turn an audio upload into arbitrary file/network access.
         payload = b"#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nhttp://localhost:9/file.wav\n#EXT-X-ENDLIST\n"
         with self.assertRaises(WorkerError) as error:
-            decode_audio(payload, 48000, Config(token=TOKEN))
+            decode_audio(payload, 48000, Config())
         self.assertEqual(error.exception.code, "invalid_audio")
 
     def test_ffmpeg_rejects_concat_and_playlist_symlink_references(self):
@@ -159,7 +161,7 @@ class UnitTests(unittest.TestCase):
                         f"#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\n{link}\n#EXT-X-ENDLIST\n"]
             for payload in payloads:
                 with self.assertRaises(WorkerError) as error:
-                    decode_audio(payload.encode(), 24000, Config(token=TOKEN))
+                    decode_audio(payload.encode(), 24000, Config())
                 self.assertEqual(error.exception.code, "invalid_audio")
 
     def test_audio_engine_preserves_input_boundaries_and_hashes_payload(self):
@@ -183,7 +185,7 @@ class UnitTests(unittest.TestCase):
                     vector = torch.zeros(1, MODELS[name]["dimension"])
                     vector[0, 0 if kwargs["input_values"].mean() < 0.15 else 1] = 1
                     return vector
-            engine = EmbeddingEngine(Config(token=TOKEN))
+            engine = EmbeddingEngine(Config())
             engine._torch = torch
             with patch.object(engine, "_runtime"), patch.object(engine, "_load", return_value=(processor, ModelStub())), \
                  patch.object(engine, "_vocals", return_value=None), \
@@ -222,7 +224,7 @@ class UnitTests(unittest.TestCase):
         import torch
         from types import SimpleNamespace
         from unittest.mock import Mock
-        engine = EmbeddingEngine(Config(token=TOKEN))
+        engine = EmbeddingEngine(Config())
         engine._torch = torch
         tokenizer = Mock(return_value={"input_ids": torch.ones(1, 78, dtype=torch.long)})
         model = Mock()
@@ -262,7 +264,7 @@ class UnitTests(unittest.TestCase):
 
     def test_vocal_score_has_correct_sign(self):
         import torch
-        engine = EmbeddingEngine(Config(token=TOKEN))
+        engine = EmbeddingEngine(Config())
         engine._torch = torch
         prototypes = torch.tensor([[1., 0.]] * 3 + [[0., 1.]] * 3)
         with patch.object(engine, "_text_vectors", return_value=(prototypes, [3] * 6)) as text:
@@ -283,8 +285,8 @@ class UnitTests(unittest.TestCase):
 class ProtocolTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.engine = EmbeddingEngine(Config(token=TOKEN))
-        cls.server = WorkerHTTPServer(Config(token=TOKEN, port=0), cls.engine)
+        cls.server = WorkerHTTPServer(HttpConfig(token=TOKEN, port=0))
+        cls.engine = cls.server.engine
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
 
@@ -333,14 +335,14 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(status, 400)
 
     def test_busy_returns_429_without_starting_second_inference(self):
-        self.engine.gate.acquire()
+        self.server.gate.acquire()
         try:
             status, body = self.request("POST", "/embed/text", b'{"text":"techno"}',
                                         self.auth(**{"Content-Type": "application/json"}))
             self.assertEqual(status, 429)
             self.assertEqual(body["error"]["code"], "worker_busy")
         finally:
-            self.engine.gate.release()
+            self.server.gate.release()
 
     def test_text_route_uses_real_engine_interface(self):
         # Stub only the expensive model method, never the running worker or runtime verification.

@@ -1,50 +1,89 @@
 # Oboro Music
 
-Локальное ядро музыкального поиска. Node.js собирает кандидатов и ранжирует их, а отдельный Python worker получает эмбеддинги CLAP из текста и аудио. Для акустического сравнения приложение передаёт аудиобайты, на анализ которых у него есть права. ListenBrainz предоставляет кандидатов по тегам и MusicBrainz ID исполнителя.
+`music-core` — ядро Discovery для локальной музыкальной коллекции. Оно ищет по метаданным и ранжирует кандидатов. Подключаемый Python-анализатор добавляет CLAP и Music-CLAP, сравнение аудиосегментов, оценку темпа и вокала и локальный перевод описаний с русского.
 
-## Запуск
+## Локальный запуск
 
-Нужны Node.js 22+, Python 3.12 и FFmpeg с `ffprobe` и поддержкой протокола [`fd:`](https://ffmpeg.org/ffmpeg-protocols.html#fd). Проверено с FFmpeg 8.0. У Node-части нет зависимостей из npm.
+Для поиска по метаданным достаточно Node.js 22+. Из корня проекта:
+
+```sh
+node --input-type=module -e "import { createLocalTracks, createSearch } from 'music-core'; const tracks = createLocalTracks([{ id: 'demo', title: 'Night Air', artist: 'Demo', genre: 'ambient' }]); const { results } = await createSearch({ tracks })({ text: 'ambient' }); console.log(results.map(track => track.title))"
+```
+
+Команда выводит `[ 'Night Air' ]`. Для своей коллекции передайте записи с устойчивыми `id`, полями `artist` и `title` и при наличии `album`, `genre`, `duration` в секундах и `file`. Относительные пути в `file` разрешаются от `root`, по умолчанию от рабочей папки. Для переносимого списка используйте пути вида `audio/track.flac` и задавайте `root` при запуске на каждой машине. Записи с одними метаданными получают `matchType: 'catalog'` и `score: null`.
+
+## Локальный аудиоанализ
+
+Нужны Python 3.12, зависимости из [requirements.txt](worker/requirements.txt), FFmpeg и ffprobe с поддержкой seekable-входа [`fd:`](https://ffmpeg.org/ffmpeg-protocols.html#fd). Анализатор запускается дочерним процессом по первому запросу и обменивается данными с Node.js через stdin/stdout. Аккаунт и токен не требуются.
+
+Для анализа нужны заранее подготовленные файлы выбранной модели. Укажите кэш через `OBORO_MODEL_CACHE` или подготовьте его отдельной командой `worker/local.py --warmup`. Подготовка может скачать публичные веса. Обычный локальный запуск читает только кэш. [Офлайн-режим Transformers](https://huggingface.co/docs/transformers/installation#offline-mode)
+
+На macOS и Linux:
 
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r worker/requirements.txt
-export OBORO_WORKER_TOKEN="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-.venv/bin/python worker/worker.py
+.venv/bin/python -B worker/local.py --warmup clap
 ```
 
-Worker слушает на `localhost:8765`. Node-клиент и worker используют одну переменную `OBORO_WORKER_TOKEN`. При необходимости порт задаётся через `OBORO_WORKER_PORT`, устройство через `OBORO_DEVICE` (`cpu` по умолчанию, также доступен `mps`). Модели загружаются при первом обращении к ним. Кэш и временная область по умолчанию находятся в `worker/.cache/` и `worker/.runtime/`. Их можно вынести через `OBORO_MODEL_CACHE` и `OBORO_AUDIO_TMP`, указав абсолютные пути.
+На Windows (PowerShell):
 
-## Использование
+```powershell
+py -3.12 -m venv .venv
+.venv/Scripts/python.exe -m pip install -r worker/requirements.txt
+.venv/Scripts/python.exe -B worker/local.py --warmup clap
+```
 
-Запустите Node.js из корня проекта с тем же `OBORO_WORKER_TOKEN`, который получил worker.
+Для `music-clap` подготовьте одноимённую модель. Для текстовых запросов на русском дополнительно выполните `--warmup translator`. `--warmup all` подготавливает обе модели и переводчик.
+
+Сохраните пример как `local-search.mjs` в корне проекта, подставьте свои пути и запустите `node local-search.mjs`.
 
 ```js
-import { createSearch } from './src/search.mjs'
-import { createDiscoveryProviders } from './src/providers/index.mjs'
-import { createWorkerClient } from './src/worker-client.mjs'
+import { createLocalTracks, createSearch } from 'music-core'
+import { createLocalAnalyzer } from 'music-core/local-analyzer'
 
-const search = createSearch({
-  worker: createWorkerClient(),
-  providers: createDiscoveryProviders(),
+const tracks = createLocalTracks([
+  { id: 'seed', title: 'Night Air', artist: 'A', file: 'audio/seed.wav' },
+  { id: 'candidate', title: 'Dawn', artist: 'B', file: 'audio/candidate.flac' },
+], { root: './collection' })
+const analyzer = createLocalAnalyzer({
+  python: process.platform === 'win32' ? './.venv/Scripts/python.exe' : './.venv/bin/python',
 })
 
-const { results, warnings } = await search({
-  text: 'Атмосферная инструментальная музыка',
-  catalogQuery: 'ambient',
-  depth: 'fast',
-})
-console.log(results, warnings)
+try {
+  const search = createSearch({ tracks, analyzer })
+  const { results, warnings } = await search({ referenceId: 'seed', depth: 'fast' })
+  console.log(results, warnings)
+} finally {
+  await analyzer.close()
+}
 ```
 
-В этом примере поиск отправляет в ListenBrainz жанровый тег. Для поиска по аудио передайте `audio` вместо `text` в виде `Buffer` или `Uint8Array`, при необходимости с `reference` (метаданные образца) и `fragment: { startSeconds, endSeconds }`. Для акустического сравнения задайте `getCandidateAudio(track, { signal })` при создании поиска. Функция возвращает аудиобайты кандидата либо `null`. Результат с одними метаданными получает `matchType: 'catalog'` и `score: null`. Провайдер ListenBrainz отдаёт до 96 кандидатов за поиск.
+Также принимаются `text` или `audio` (`Buffer` или `Uint8Array` до 32 МиБ). Для поиска по части трека задайте `fragment: { startSeconds, endSeconds }`. Поиск проверяет ревизию модели и SHA-256 анализируемых байтов.
 
-Параметры ранжирования включают `depth` (`fast`, `balanced`, `deep`), `diversity` (`close`, `balanced`, `explore`), `preferences` (жанр, темп, вокал) и `excludeIdentities` (нормализованные пары исполнитель–трек из `identity()`). Акустический поиск проверяет ревизию модели и SHA-256 переданного аудио. Ядро держит эмбеддинги и результаты поиска в памяти на время запроса.
+`OBORO_PYTHON`, `OBORO_FFMPEG` и `OBORO_FFPROBE` задают исполняемые файлы. По умолчанию они берутся из `PATH`. `OBORO_DEVICE` по умолчанию равен `cpu`, на поддерживаемых Mac можно выбрать `mps`. `OBORO_TORCH_THREADS` задаёт число потоков. Кэш моделей и временная папка по умолчанию находятся в `worker/.cache/huggingface` и `worker/.runtime/audio-tmp`. Для общего расположения укажите абсолютные `OBORO_MODEL_CACHE` и `OBORO_AUDIO_TMP`. В Node.js можно также передать `modelCache` и `audioTmp` относительно рабочей папки.
+
+## Интерфейсы ядра
+
+| Точка подключения | Контракт |
+| --- | --- |
+| `tracks` | `get(id, { signal })` для `referenceId`, `readAudio(track, { signal })` для получения байтов или `null`, `search(context)` для подбора кандидатов. `createLocalTracks` реализует все три метода. |
+| `analyzer` | `embedText(text, model, { signal })`, `embedAudio(bytes, model, { signal })`. Ответ содержит `model`, `modelId`, `revision`, `embeddingVersion`, `dimension` и числовой массив `embedding`. Для аудио также нужны `audioSha256` и `analysis` с длительностью источника, длительностью анализа и сегментами. Можно добавить `health({ signal })` и `makeFragment(bytes, fragment, { signal })`. |
+| `providers` | `search({ seed, query, explicitGenre, profile, acoustic, limit, excludeIdentities, signal })` возвращает `{ tracks, warnings?, providers? }`. По умолчанию используется `tracks`. При явном выборе другого провайдера для его кандидатов можно передать `getCandidateAudio(track, { signal })`. |
+| `rank` | `(tracks, { model, preferences, diversity, limit, vectors, signal })` возвращает упорядоченные результаты. По умолчанию работает `rankRecordings` из Discovery. |
+
+Доступны прежние настройки `depth` (`fast`, `balanced`, `deep`), `diversity` (`close`, `balanced`, `explore`), `preferences` (жанр, темп, вокал) и `excludeIdentities` (нормализованные пары исполнитель–трек из `identity()`).
+
+`music-core/listenbrainz` предоставляет опциональный сетевой подбор по жанрам и MusicBrainz ID исполнителя. Для совместимости доступны прежний HTTP-клиент `music-core/http-worker`, опция `worker` в `createSearch` и запуск `python worker/worker.py` с `OBORO_WORKER_TOKEN`. Оба адаптера подключаются явно.
+
+## Проверка
 
 ```sh
-node --test test/*.test.mjs
-.venv/bin/python -B -m unittest discover -s worker
+node --test
+python -B -m unittest discover -s worker
 ```
+
+Для Python-тестов используйте интерпретатор из окружения с установленными зависимостями. Тесты не загружают веса. Для проверки запуска дочернего процесса с конкретным интерпретатором задайте `OBORO_PYTHON`.
 
 ## Происхождение кода
 
@@ -52,7 +91,7 @@ node --test test/*.test.mjs
 | --- | --- |
 | `src/search.mjs`, `src/worker-client.mjs` | Логика в `deploy/discovery.mjs`. Отвязана от прокси, авторизации Navidrome, Subsonic, очереди задач и пользовательского индекса. |
 | `src/ranking.mjs` | `deploy/discovery-ranking.mjs`. Косинус, сравнение сегментов, RRF и разнообразие результатов. |
-| `src/providers/` | Прямой адаптер из `deploy/discovery-listenbrainz.mjs` и извлечение жанров из `deploy/discovery-providers.mjs`. Фильтрация и ID кандидатов адаптированы для ListenBrainz. |
+| `src/providers/` | Опциональный адаптер из `deploy/discovery-listenbrainz.mjs` и извлечение жанров из `deploy/discovery-providers.mjs`. Фильтрация и ID кандидатов адаптированы для ListenBrainz. |
 | `src/audio.mjs` | Валидация фрагментов, нарезка и звуковая волна из `deploy/discovery.mjs`. |
 | `worker/` | `discovery/worker.py`, `audio_features.py`, `text_normalization.py`. CLAP, Music-CLAP, темп, оценка вокала и локальный перевод с русского. Модели загружаются с фиксированных ревизий в режиме `weights_only` из файлов, опубликованных в указанных ревизиях. |
 
@@ -70,6 +109,6 @@ node --test test/*.test.mjs
 
 ## Что требует переработки
 
-- Нужен источник аудиокандидатов, разрешающий акустический анализ. В исходном смешанном адаптере загрузка Deezer-превью участвовала в вычислении эмбеддингов. Условия Deezer запрещают такое использование контента. Интеграция Last.fm зависела от сопоставления с Deezer. Для неё нужен отдельный адаптер метаданных и проверка условий API. [Deezer Developer Terms](https://developers.deezer.com/termsofuse)
+- Для сетевых кандидатов нужен источник аудио, разрешающий акустический анализ. В исходном смешанном адаптере загрузка Deezer-превью участвовала в вычислении эмбеддингов. Условия Deezer запрещают такое использование контента. Интеграция Last.fm зависела от сопоставления с Deezer. Для неё нужен отдельный адаптер метаданных и проверка условий API. [Deezer Developer Terms](https://developers.deezer.com/termsofuse)
 - Каталожные ссылки Spotify и playback/OAuth остались в исходном проекте. Независимый модуль ссылок потребует проверки правил API для выбранного сценария. [Spotify Developer Policy](https://developer.spotify.com/policy)
 - MERT, MERT Mixed, MuQ и смешанный CLAP/MERT-поиск остались в исходном проекте. У закреплённых весов MERT и MuQ-MuLan указана CC BY-NC 4.0, а исходный загрузчик MERT исполнял код из репозитория модели. Для возвращения этих режимов нужны проверенный загрузчик и модель с подходящей лицензией. [MERT](https://huggingface.co/m-a-p/MERT-v1-95M/tree/12af15fef9d0ac838c3f475bfbbf26d2060dd4f5), [MuQ](https://huggingface.co/OpenMuQ/MuQ-MuLan-large/tree/2e01c796b71dca71b45251384c04cd7b237c9020)

@@ -34,8 +34,9 @@ def checked_inputs(tokenizer, text, limit, error_type):
 
 
 class LocalTranslator:
-    def __init__(self, cache, device, error_type, mark):
+    def __init__(self, cache, device, error_type, mark, *, offline=True):
         self.cache, self.device, self.error_type, self.mark = cache, device, error_type, mark
+        self.offline = offline
         self.loaded = None
         self._cache = OrderedDict()
 
@@ -46,7 +47,8 @@ class LocalTranslator:
         try:
             from transformers import MarianTokenizer, MarianMTModel
             import torch
-            kwargs = {"revision": TRANSLATOR["revision"], "cache_dir": str(self.cache / "hub")}
+            kwargs = {"revision": TRANSLATOR["revision"], "cache_dir": str(self.cache / "hub"),
+                      "local_files_only": self.offline}
             tokenizer = MarianTokenizer.from_pretrained(TRANSLATOR["id"], **kwargs)
             model = MarianMTModel.from_pretrained(TRANSLATOR["id"], weights_only=True, use_safetensors=False, **kwargs)
             self.loaded = tokenizer, model.eval().to(device=self.device, dtype=torch.float32)

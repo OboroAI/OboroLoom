@@ -1,0 +1,17 @@
+{
+  "name": "music-core",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./local-analyzer": "./src/local-analyzer.mjs",
+    "./http-worker": "./src/worker-client.mjs",
+    "./listenbrainz": "./src/providers/index.mjs"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
