@@ -90,6 +90,23 @@ test('only successful acoustic matches use the analysis budget', async () => {
   assert.deepEqual(warnings, ['Audio analysis failed for 1 candidate(s).'])
 })
 
+test('a reference excludes the same recording across credits and keeps a distinct version', async () => {
+  const recordingMbid = '00000000-0000-0000-0000-000000000001'
+  const versionMbid = '00000000-0000-0000-0000-000000000002'
+  const reference = { id: 'reference', artist: 'Artist', title: 'Track', duration: 183, recordingMbid }
+
+  const search = createSearch({ providers: { search: () => ({ tracks: [
+    { id: 'reference-copy', artist: 'Artist feat. Guest', title: 'Track', recordingMbid },
+    { id: 'other-version', artist: 'Artist', title: 'Track', duration: 183, recordingMbid: versionMbid },
+    { id: 'other-version-copy', artist: 'Alternate Credit', title: 'Track', recordingMbid: versionMbid },
+  ] }) } })
+
+  const { results, stats } = await search({ reference })
+
+  assert.deepEqual(results.map(track => track.id), ['other-version'])
+  assert.equal(stats.candidateCount, 1)
+})
+
 test('canceling candidate analysis propagates the abort reason before ranking', async () => {
   const controller = new AbortController()
   const reason = new Error('Search canceled')

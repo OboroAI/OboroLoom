@@ -2,6 +2,7 @@ export const CATALOG_LIMIT = 48
 export const LOCAL_TRACKS_STATUS = Object.freeze({ id: 'local', name: 'Local tracks', enabled: true })
 
 export const LISTENBRAINZ_ORIGIN = 'https://api.listenbrainz.org'
+export const MUSICBRAINZ_RECORDING_URL = 'https://musicbrainz.org/recording/'
 export const LISTENBRAINZ_TIMEOUT_MS = 12000
 export const LISTENBRAINZ_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 export const LISTENBRAINZ_MAX_CANDIDATES = 96

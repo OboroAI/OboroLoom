@@ -10,7 +10,14 @@ export interface Track {
   album?: string
   genre?: string
   duration?: number
+  recordingMbid?: string
+  artistMbids?: string[]
+  isrc?: string
+  isrcs?: string[]
+  provider?: string
+  url?: string
   candidateSources?: string[]
+  catalogRanks?: Record<string, number>
 }
 
 export type CatalogEntry = Track & { file?: string }
@@ -44,6 +51,7 @@ export interface LoadedCatalog {
 
 export interface MusicCoreApi {
   createLocalTracks(entries: CatalogEntry[], options?: { root: string }): LocalTracks
+  combineProviders(options: { local: LocalTracks; online: CandidateProvider }): CandidateProvider
   createSearch(options: {
     tracks: LocalTracks
     providers: CandidateProvider

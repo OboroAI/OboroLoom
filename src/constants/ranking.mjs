@@ -4,3 +4,8 @@ export const VOCAL_MODELS = ['clap', 'music-clap', 'muq']
 export const VOCAL_METHOD = 'music-text-prototype-cosine-margin-v1'
 
 export const ARTIST_CAPS = { close: 4, balanced: 3, explore: 1 }
+
+export const DIVERSITY_SCORE_SCALES = {
+  standard: { artistPenalty: .015, redundancyScale: 1 },
+  fused: { artistPenalty: .003, redundancyScale: .05 },
+}

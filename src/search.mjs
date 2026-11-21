@@ -1,6 +1,6 @@
 import { isAudioBytes, validateFragment } from './audio.mjs'
 import { SEARCH_DEPTHS, WORKER_MODELS } from './constants/search.mjs'
-import { identity, rankRecordings } from './ranking.mjs'
+import { rankRecordings } from './ranking.mjs'
 import { checkAnalyzer, embedQuery, soundProfile } from './search/analysis.mjs'
 import { collectCandidates } from './search/candidates.mjs'
 
@@ -79,23 +79,24 @@ export function createSearch({
       : undefined
 
     const exclusions = new Set(excludeIdentities)
-    if (reference) exclusions.add(identity(reference))
 
     signal?.throwIfAborted()
     const found = await providers.search({
       seed: fragment ? undefined : reference,
+      reference,
       query: explicitGenre || query?.normalizedText || (!legacyWorker ? text : '') || reference?.genre || '',
       explicitGenre,
       profile,
       acoustic: Boolean(query && getCandidateAudio),
       limit: budget.candidates,
+      analysisLimit: budget.analyze,
       excludeIdentities: exclusions,
       signal,
     })
 
     const warnings = [...(found.warnings || [])]
     const { candidates, vectors, stats } = await collectCandidates(found.tracks, {
-      budget, excludeIdentities: exclusions, preferences, query, analyzer, getCandidateAudio, model, signal,
+      budget, reference, excludeIdentities: exclusions, preferences, query, analyzer, getCandidateAudio, model, signal,
     })
     signal?.throwIfAborted()
     if (stats.failedCount) warnings.push(`Audio analysis failed for ${stats.failedCount} candidate(s).`)

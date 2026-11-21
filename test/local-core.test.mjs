@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { createLocalTracks, createSearch, rankRecordings } from 'music-core'
+import { combineProviders, createLocalTracks, createSearch, rankRecordings } from 'music-core'
 import { createLocalAnalyzer } from 'music-core/local-analyzer'
 
 test('the local catalog can search metadata with networking disabled and no analyzer', async t => {
@@ -30,11 +30,19 @@ test('analysis reads files relative to the collection and passes validated candi
   await writeFile(join(root, 'audio', 'seed.wav'), 'reference bytes')
   await writeFile(join(root, 'audio', 'match.wav'), 'candidate bytes')
 
+  const recordingMbid = '8f3471b5-7e6a-48da-86a9-c1c07a0f47ae'
   const tracks = createLocalTracks([
     { id: 'seed', artist: 'Seed', title: 'Intro', duration: 10, file: 'audio/seed.wav' },
-    { id: 'match', artist: 'Match', title: 'Echo', file: 'audio/match.wav' },
+    { id: 'match', artist: 'Match', title: 'Echo', file: 'audio/match.wav', recordingMbid },
     { id: 'catalog', artist: 'Catalog', title: 'Silence' },
   ], { root })
+  const providers = combineProviders({
+    local: tracks,
+    online: { search: () => ({ tracks: [{
+      id: recordingMbid, artist: 'Match & Guests', title: 'Echo', recordingMbid,
+      candidateSources: ['listenbrainz-artist'], catalogRanks: { 'listenbrainz-artist': 1 },
+    }] }) },
+  })
 
   const analyzed = []
   const analyzer = {
@@ -59,7 +67,10 @@ test('analysis reads files relative to the collection and passes validated candi
   }
 
   const rank = t.mock.fn(rankRecordings)
-  const search = createSearch({ tracks, analyzer, rank, profileEnabled: false })
+  const search = createSearch({
+    tracks, providers, analyzer, rank, profileEnabled: false,
+    getCandidateAudio: tracks.readAudio,
+  })
 
   const result = await search({
     referenceId: 'seed', fragment: { startSeconds: 1, endSeconds: 3 }, model: 'fixture', depth: 'fast',
@@ -69,6 +80,8 @@ test('analysis reads files relative to the collection and passes validated candi
   assert.deepEqual(result.results.map(({ id, matchType, score }) => [id, matchType, score]), [
     ['match', 'audio', 1], ['catalog', 'catalog', null],
   ])
+  assert.deepEqual(result.results[0].candidateSources, ['local', 'listenbrainz-artist'])
+  assert.equal(result.results[0].catalogRanks['listenbrainz-artist'], 1)
   assert.equal(result.stats.analyzedCount, 1)
   assert.equal(rank.mock.callCount(), 1)
   assert.ok(rank.mock.calls[0].arguments[1].vectors.has('match'))

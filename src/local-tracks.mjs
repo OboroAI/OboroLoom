@@ -2,7 +2,7 @@ import { open } from "node:fs/promises";
 import { resolve } from "node:path";
 import { MAX_AUDIO_BYTES } from "./constants/audio.mjs";
 import { CATALOG_LIMIT, LOCAL_TRACKS_STATUS } from "./constants/catalog.mjs";
-import { identity } from "./ranking.mjs";
+import { createCandidateExclusion } from "./providers/exclusions.mjs";
 import { foldText } from "./text.mjs";
 
 const words = (value) =>
@@ -36,12 +36,6 @@ function scoreCatalogTrack(
     Number(matchesRequestedGenre) +
     Number(matchesPreferredGenre)
   );
-}
-
-function compareCatalogTracks(left, right) {
-  const scoreDifference = right.catalogScore - left.catalogScore;
-  // Prefer entries with audio when catalog scores tie.
-  return scoreDifference || Number(right.hasAudio) - Number(left.hasAudio);
 }
 
 async function readTrackFile(path, signal) {
@@ -105,7 +99,6 @@ export function createLocalTracks(entries, { root = process.cwd() } = {}) {
     records.set(track.id, {
       track: Object.freeze(track),
       file: file === undefined ? undefined : resolve(root, file),
-      key: identity(track),
       genres: searchText(track.genre),
       searchable: searchText(metadata.filter(Boolean).join(" ")),
     });
@@ -128,11 +121,12 @@ export function createLocalTracks(entries, { root = process.cwd() } = {}) {
 
     search({
       seed,
+      reference = seed,
       query,
       explicitGenre,
       profile,
       limit = CATALOG_LIMIT,
-      excludeIdentities = new Set(),
+      excludeIdentities,
       acoustic = false,
       signal,
     } = {}) {
@@ -145,13 +139,14 @@ export function createLocalTracks(entries, { root = process.cwd() } = {}) {
 
       const requestedGenre = searchText(explicitGenre);
       const criteria = { terms, requestedGenre, preferredGenres, acoustic };
+      const isExcluded = createCandidateExclusion({ reference, excludeIdentities });
 
       const tracks = [];
 
       for (const record of records.values()) {
         signal?.throwIfAborted();
 
-        if (excludeIdentities.has(record.key)) {
+        if (isExcluded(record.track)) {
           continue;
         }
 
@@ -168,7 +163,12 @@ export function createLocalTracks(entries, { root = process.cwd() } = {}) {
         });
       }
 
-      tracks.sort(compareCatalogTracks);
+      tracks.sort((left, right) => {
+        const audioDifference = Number(right.hasAudio) - Number(left.hasAudio);
+        const scoreDifference = right.catalogScore - left.catalogScore;
+
+        return acoustic ? audioDifference || scoreDifference : scoreDifference || audioDifference;
+      });
 
       return {
         tracks: tracks.slice(0, limit),

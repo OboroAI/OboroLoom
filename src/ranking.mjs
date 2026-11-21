@@ -30,12 +30,14 @@ export function rankRecordings(tracks, {
   const hasAffinity = new Set(affinities.values()).size > 1
 
   const fused = model === 'hybrid' || Object.values(preferences).some(Boolean) || hasAffinity
-  const ranks = fused ? fuseRankings(tracks, audio, keys, preferences, hasAffinity ? affinities : undefined) : null
+  const audioRanks = fused ? fuseRankings(audio, keys, preferences, hasAffinity ? affinities : undefined) : null
 
-  const candidates = tracks.map(track => ({
-    ...track,
-    rankScore: ranks ? ranks.get(track.id) : track.similarities?.[model] ?? track.score ?? track.catalogScore ?? 0,
-  })).sort((a, b) => Number(b.matchType === 'audio') - Number(a.matchType === 'audio') || b.rankScore - a.rankScore)
+  const candidates = tracks.map(track => {
+    const audioRank = track.matchType === 'audio' ? audioRanks?.get(track.id) : undefined
+    const rankScore = audioRank ?? track.similarities?.[model] ?? track.score ?? track.catalogScore ?? 0
+
+    return { ...track, rankScore }
+  }).sort((a, b) => Number(b.matchType === 'audio') - Number(a.matchType === 'audio') || b.rankScore - a.rankScore)
 
   return selectDiverseTracks(candidates, { diversity, limit, vectors, keys, fused })
 }

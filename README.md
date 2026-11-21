@@ -69,12 +69,14 @@ try {
 | --- | --- |
 | `tracks` | `get(id, { signal })` для `referenceId`, `readAudio(track, { signal })` для получения байтов или `null`, `search(context)` для подбора кандидатов. `createLocalTracks` реализует все три метода. |
 | `analyzer` | `embedText(text, model, { signal })`, `embedAudio(bytes, model, { signal })`. Ответ содержит `model`, `modelId`, `revision`, `embeddingVersion`, `dimension` и числовой массив `embedding`. Для аудио также нужны `audioSha256` и `analysis` с длительностью источника, длительностью анализа и сегментами. Можно добавить `health({ signal })` и `makeFragment(bytes, fragment, { signal })`. |
-| `providers` | `search({ seed, query, explicitGenre, profile, acoustic, limit, excludeIdentities, signal })` возвращает `{ tracks, warnings?, providers? }`. По умолчанию используется `tracks`. При явном выборе другого провайдера для его кандидатов можно передать `getCandidateAudio(track, { signal })`. |
+| `providers` | `search({ seed, reference, query, explicitGenre, profile, acoustic, limit, analysisLimit, excludeIdentities, signal })` возвращает `{ tracks, warnings?, providers? }`. `seed` используется для подбора по исходному треку. `reference` позволяет исключить исходную запись и при поиске по фрагменту. По умолчанию используется `tracks`. При явном выборе другого провайдера для его кандидатов можно передать `getCandidateAudio(track, { signal })`. |
 | `rank` | `(tracks, { model, preferences, diversity, limit, vectors, signal })` возвращает упорядоченные результаты. По умолчанию работает `rankRecordings` из Discovery. |
 
 Доступны прежние настройки `depth` (`fast`, `balanced`, `deep`), `diversity` (`close`, `balanced`, `explore`), `preferences` (жанр, темп, вокал) и `excludeIdentities` (нормализованные пары исполнитель–трек из `identity()`).
 
 `music-core/listenbrainz` предоставляет опциональный сетевой подбор по жанрам и MusicBrainz ID исполнителя. Для совместимости доступны прежний HTTP-клиент `music-core/http-worker`, опция `worker` в `createSearch` и запуск `python worker/worker.py` с `OBORO_WORKER_TOKEN`. Оба адаптера подключаются явно.
+
+`combineProviders({ local, online })` объединяет локальный каталог и сетевого провайдера. Совпавшая запись сохраняет локальный ID и позиции из источников в `catalogRanks`. Поля `recordingMbid`, `isrc` и `isrcs` в каталоге помогают сопоставить запись даже при различиях в написании исполнителя или названия. При сбое сетевого источника возвращаются доступные локальные результаты с предупреждением.
 
 ## Проверка
 

@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { identity } from '../src/ranking.mjs'
+import { combineProviders } from '../src/providers/combine.mjs'
+
+const recordingMbid = '34ff68bd-9c9b-40ce-bd71-cc5137f0689d'
+const localStatus = { id: 'local', name: 'Local tracks', enabled: true }
+const onlineStatus = { id: 'listenbrainz', name: 'ListenBrainz', enabled: true }
+
+function provider(tracks, status, warnings = []) {
+  return { search: () => ({ tracks, providers: [status], warnings }) }
+}
+
+function localTrack(id, fields = {}) {
+  return { id, artist: `Artist ${id}`, title: `Track ${id}`, catalogScore: 12, ...fields }
+}
+
+function onlineTrack(id, fields = {}) {
+  return {
+    id, artist: `Artist ${id}`, title: `Track ${id}`,
+    candidateSources: ['listenbrainz-tag:ambient'], catalogRanks: { 'listenbrainz-tag:ambient': 2 },
+    catalogScore: .5, ...fields,
+  }
+}
+
+test('shared recordings retain local audio and collect both catalog positions before the limit', async () => {
+  const shared = localTrack('local-shared', { hasAudio: true, artist: 'Local Credit', recordingMbid })
+  const sharedOnline = onlineTrack(recordingMbid, {
+    artist: 'Alternate Credit', recordingMbid, url: `https://musicbrainz.org/recording/${recordingMbid}`,
+  })
+  const providers = combineProviders({
+    local: provider([shared, localTrack('local-only')], localStatus),
+    online: provider([sharedOnline, onlineTrack('online-only')], onlineStatus),
+  })
+
+  const result = await providers.search({ limit: 2 })
+
+  assert.deepEqual(result.tracks.map(track => track.id), ['local-shared', 'online-only'])
+  assert.equal(result.tracks[0].hasAudio, true)
+  assert.equal(result.tracks[0].artist, 'Local Credit')
+  assert.equal(result.tracks[0].url, sharedOnline.url)
+  assert.deepEqual(result.tracks[0].candidateSources, ['local', 'listenbrainz-tag:ambient'])
+  assert.deepEqual(result.tracks[0].catalogRanks, { local: 1, 'listenbrainz-tag:ambient': 2 })
+  assert.deepEqual(result.tracks.map(track => track.catalogScore), [1, .5])
+  assert.deepEqual(result.providers, [localStatus, onlineStatus])
+})
+
+test('acoustic searches reserve analysis slots while keeping network candidates in the pool', async () => {
+  const providers = combineProviders({
+    local: provider([1, 2, 3, 4].map(id => localTrack(`local-${id}`, { hasAudio: true })), localStatus),
+    online: provider([1, 2, 3, 4].map(id => onlineTrack(`online-${id}`)), onlineStatus),
+  })
+
+  const result = await providers.search({ acoustic: true, analysisLimit: 3, limit: 4 })
+
+  assert.deepEqual(result.tracks.map(track => track.id), ['local-1', 'local-2', 'local-3', 'online-1'])
+})
+
+test('soft caps leave room for a distinct artist and album, then backfill available tracks', async () => {
+  const sameArtist = ['Repeat', 'Repeat', 'Repeat', 'Different', 'Other'].map((album, index) =>
+    localTrack(`repeat-${index + 1}`, { artist: 'Repeat artist', album }))
+  const providers = combineProviders({
+    local: provider([...sameArtist, localTrack('distinct')], localStatus),
+    online: provider([], onlineStatus),
+  })
+
+  const result = await providers.search({ limit: 6 })
+
+  assert.deepEqual(result.tracks.map(track => track.id), [
+    'repeat-1', 'repeat-2', 'repeat-4', 'distinct', 'repeat-3', 'repeat-5',
+  ])
+})
+
+test('only the requested recording and legacy exclusions are removed before the candidate limit', async () => {
+  const reference = localTrack('ref', { title: 'Track', recordingMbid })
+  const skip = localTrack('skip')
+  const providers = combineProviders({
+    local: provider([reference, skip, localTrack('local-hit')], localStatus),
+    online: provider([
+      onlineTrack(recordingMbid, { artist: 'Other Credit', recordingMbid }),
+      onlineTrack('variant', { title: 'Track (Live)', artist: reference.artist }),
+    ], onlineStatus),
+  })
+
+  const result = await providers.search({ reference, excludeIdentities: new Set([identity(skip)]), limit: 2 })
+
+  assert.deepEqual(result.tracks.map(track => track.id), ['local-hit', 'variant'])
+})
+
+test('distinct recordings with colliding catalog IDs keep a unique result and the local ID', async () => {
+  const providers = combineProviders({
+    local: provider([localTrack(recordingMbid, { artist: 'Local Artist', hasAudio: true })], localStatus),
+    online: provider([onlineTrack(recordingMbid, { recordingMbid })], onlineStatus),
+  })
+
+  const result = await providers.search()
+
+  assert.equal(result.tracks.length, 2)
+  assert.equal(result.tracks[0].id, recordingMbid)
+  assert.notEqual(result.tracks[1].id, recordingMbid)
+  assert.equal(result.tracks[1].recordingMbid, recordingMbid)
+})
+
+test('a thrown online failure still yields local candidates, and caller cancellation propagates', async () => {
+  const local = provider([localTrack('local-only')], localStatus)
+  const unavailable = combineProviders({
+    local,
+    online: { search: async () => { throw new Error('Connection refused') } },
+  })
+
+  const fallback = await unavailable.search()
+
+  assert.deepEqual(fallback.tracks.map(track => track.id), ['local-only'])
+  assert.deepEqual(fallback.providers, [localStatus])
+  assert.deepEqual(fallback.warnings, ['Online catalog unavailable.'])
+
+  const controller = new AbortController()
+  const cancelled = new Error('Search cancelled')
+  const cancelledSearch = combineProviders({
+    local,
+    online: { search: async ({ signal }) => {
+      controller.abort(cancelled)
+      signal.throwIfAborted()
+    } },
+  })
+
+  await assert.rejects(cancelledSearch.search({ signal: controller.signal }), error => error === cancelled)
+})

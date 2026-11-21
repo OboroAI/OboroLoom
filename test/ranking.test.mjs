@@ -107,6 +107,34 @@ test('missing albums do not exhaust the audio tier or let a catalog score outran
   assert.deepEqual(result.map(t => t.id), ['a', 'b', 'c', 'catalog'])
 })
 
+test('tempo preferences leave catalog-only relevance and diversity unchanged', () => {
+  const tracks = [
+    { id: 'a2', artist: 'A', title: 'Second', matchType: 'catalog', score: null, catalogScore: .79 },
+    { id: 'b', artist: 'B', title: 'Another', matchType: 'catalog', score: null, catalogScore: .78 },
+    { id: 'a1', artist: 'A', title: 'First', matchType: 'catalog', score: null, catalogScore: .8 },
+  ]
+
+  const baseline = rankRecordings(tracks)
+  const result = rankRecordings(tracks, { preferences: { tempo: 'slow' } })
+
+  assert.deepEqual(baseline.map(t => t.id), ['a1', 'b', 'a2'])
+  assert.deepEqual(result, baseline)
+})
+
+test('fused audio stays ahead of catalog matches without replacing catalog relevance', () => {
+  const tracks = [
+    { id: 'catalog-backup', artist: 'C', title: 'Backup', matchType: 'catalog', score: null, catalogScore: .5 },
+    track('slow-audio', .7, { acousticFeatures: { tempoBpm: 75, tempoConfidence: .8 } }),
+    track('fast-audio', .8, { acousticFeatures: { tempoBpm: 150, tempoConfidence: .8 } }),
+    { id: 'catalog-best', artist: 'D', title: 'Best', matchType: 'catalog', score: null, catalogScore: 1 },
+  ]
+
+  const result = rankRecordings(tracks, { model: 'mert', diversity: 'close', preferences: { tempo: 'fast' } })
+
+  assert.deepEqual(result.map(track => track.id), ['fast-audio', 'slow-audio', 'catalog-best', 'catalog-backup'])
+  assert.deepEqual(result.slice(2).map(({ score, rankScore }) => [score, rankScore]), [[null, 1], [null, .5]])
+})
+
 test('diversity caps artists and real albums without mixing catalog and acoustic tiers', () => {
   const tracks = [track('a1', .9, { artist: 'A', album: 'First' }), track('a2', .89, { artist: 'A', album: 'First' }),
     track('a3', .88, { artist: 'A', album: 'First' }), track('a4', .87, { artist: 'A', album: 'Second' }),

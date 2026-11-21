@@ -47,8 +47,8 @@ function catalogSignal(track) {
   return Math.max(0, ...sourceRanks.filter(rank => Number.isFinite(rank) && rank > 0).map(rank => 1 / rank))
 }
 
-export function fuseRankings(tracks, audio, keys, preferences, affinities) {
-  const ranks = new Map(tracks.map(track => [track.id, 0]))
+export function fuseRankings(audio, keys, preferences, affinities) {
+  const ranks = new Map(audio.map(track => [track.id, 0]))
 
   for (const key of keys) {
     addRanking(ranks, audio.map(track => ({ id: track.id, value: track.similarities?.[key] })), 1)

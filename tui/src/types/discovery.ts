@@ -30,11 +30,13 @@ export interface ProviderStatus {
 
 export interface CandidateRequest {
   seed?: Track
+  reference?: Track
   query?: string
   explicitGenre?: string
   acoustic?: boolean
   signal?: AbortSignal
   limit: number
+  analysisLimit?: number
   excludeIdentities?: Set<string>
   profile?: { genre: string; score: number }[]
 }
