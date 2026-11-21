@@ -24,7 +24,7 @@ test("keyboard search uses Music Core and keeps typed shortcuts in the input", a
   await withCatalog([firstTrack, secondTrack], async (path) => {
     const core = await loadMusicCore(path)
     await using ui = await testRender(() => <App core={core} />, { width: 100, height: 20 })
-    await ui.waitForFrame((frame) => frame.includes("Search by title"))
+    await ui.waitForFrame((frame) => frame.includes("Browse genres"))
 
     ui.mockInput.pressKey("/")
     await ui.mockInput.typeText("quarry")
@@ -71,13 +71,13 @@ test("switching tabs keeps the running search and shows its completed results on
     }
 
     await using ui = await testRender(() => <App core={core} />, { width: 100, height: 20 })
-    await ui.waitForFrame((frame) => frame.includes("Search by title"))
+    await ui.waitForFrame((frame) => frame.includes("Browse genres"))
     ui.mockInput.pressKey("/")
     await ui.mockInput.typeText("quarry")
     ui.mockInput.pressEnter()
 
     const signal = await started.promise
-    await ui.waitForFrame((frame) => frame.includes("Searching Music Core"))
+    await ui.waitForFrame((frame) => frame.includes("Searching…"))
 
     ui.mockInput.pressTab()
     await ui.waitForFrame((frame) => frame.includes("Filter library"))
@@ -103,7 +103,8 @@ test("mouse navigation and the track list work in narrow and resized terminal wi
     await using ui = await testRender(() => <App core={core} />, { width: 100, height: 16, useMouse: true })
     const start = await ui.waitForFrame((frame) => frame.includes("Library"))
 
-    await ui.mockMouse.click(start.split("\n")[1].indexOf("Library") + 1, 1)
+    const tabRow = start.split("\n").findIndex(line => line.includes("2 Library"))
+    await ui.mockMouse.click(start.split("\n")[tabRow].indexOf("Library") + 1, tabRow)
     await ui.waitForFrame((frame) => frame.includes("24 tracks") && frame.includes("Archive 07"))
 
     ui.resize(36, 12)
@@ -124,7 +125,7 @@ test("mouse navigation and the track list work in narrow and resized terminal wi
     await ui.waitForFrame((frame) => frame.includes("Archive 07") && !frame.includes("Archive 00"))
 
     ui.mockInput.pressKey("6")
-    await ui.waitForFrame((frame) => frame.includes("Catalog") && frame.includes("Connect catalog"))
+    await ui.waitForFrame((frame) => frame.includes("Catalog") && frame.includes("c Connect"))
     ui.mockInput.pressKey("END")
     await ui.waitForFrame((frame) => frame.includes("catalog.json"))
   })
@@ -135,7 +136,7 @@ test("information tabs reflect completed Discovery searches and the configured c
     const core = await loadMusicCore(path)
     await using ui = await testRender(() => <App core={core} />, { width: 100, height: 18 })
     ui.mockInput.pressKey("3")
-    await ui.waitForFrame((frame) => frame.includes("Run a search in Discovery"))
+    await ui.waitForFrame((frame) => frame.includes("No saved music yet"))
 
     ui.mockInput.pressKey("/")
     await ui.mockInput.typeText("quarry")
@@ -153,11 +154,11 @@ test("information tabs reflect completed Discovery searches and the configured c
     await ui.waitForFrame((frame) => /Local tracks +On/.test(frame) && frame.includes("Used in last search · Local tracks"))
 
     ui.mockInput.pressKey("6")
-    await ui.waitForFrame((frame) => frame.includes(path) && frame.includes("Source · --catalog") && frame.includes("TUI ·"))
+    await ui.waitForFrame((frame) => frame.split("\n").map(line => line.trim()).join("").includes(path) && frame.includes("Source · --catalog") && frame.includes("TUI ·"))
 
     ui.resize(27, 8)
     const compact = await ui.waitForFrame((frame) => frame.includes("r Reload") && !frame.includes("TUI ·"))
-    expect(compact.split("\n")[1]).toContain("‹  Settings  ›")
+    expect(compact).toContain("‹  Settings  ›")
     ui.mockInput.pressKey("END")
     await ui.waitForFrame((frame) => frame.includes("Source · --catalog") && frame.includes("TUI ·"))
   })
@@ -196,15 +197,15 @@ test("catalog reload propagates disk errors and replaces tracks and search stati
 
     await Bun.write(path, JSON.stringify([secondTrack]))
     ui.mockInput.pressKey("6")
-    const settings = await ui.waitForFrame((frame) => frame.includes("Catalog · Load error") && frame.includes("Reload catalog"))
-    const buttonRow = settings.split("\n").findIndex((line) => line.includes("Reload catalog"))
-    const buttonColumn = settings.split("\n")[buttonRow].indexOf("Reload catalog")
+    const settings = await ui.waitForFrame((frame) => frame.includes("Catalog · Load error") && frame.includes("r Reload"))
+    const buttonRow = settings.split("\n").findIndex((line) => line.includes("r Reload"))
+    const buttonColumn = settings.split("\n")[buttonRow].indexOf("r Reload")
 
     await ui.mockMouse.click(buttonColumn, buttonRow)
     await ui.waitForFrame((frame) => frame.includes("Catalog · 1 track"))
 
     ui.mockInput.pressKey("1")
-    const discovery = await ui.waitForFrame((frame) => frame.includes("aster") && frame.includes("Search by title"))
+    const discovery = await ui.waitForFrame((frame) => frame.includes("aster") && frame.includes("Browse genres"))
     expect(discovery).not.toContain("Evening Radial")
 
     ui.mockInput.pressKey("2")
@@ -212,6 +213,35 @@ test("catalog reload propagates disk errors and replaces tracks and search stati
     expect(library).not.toContain("Evening Radial")
 
     ui.mockInput.pressKey("4")
-    await ui.waitForFrame((frame) => frame.includes("Mode · Catalog metadata") && !frame.includes("Last search"))
+    await ui.waitForFrame((frame) => frame.includes("● m Catalog metadata") && !frame.includes("Last search"))
+  })
+})
+
+test("compact track details and the command bar share keyboard and mouse actions", async () => {
+  await withCatalog([firstTrack, secondTrack], async (path) => {
+    const core = await loadMusicCore(path)
+    await using ui = await testRender(() => <App core={core} />, { width: 42, height: 13, useMouse: true })
+    ui.mockInput.pressKey("2")
+    await ui.waitForFrame(frame => frame.includes("2 tracks"))
+
+    async function clickFooter(label: string) {
+      const lines = ui.captureCharFrame().trimEnd().split("\n")
+      const row = lines.length - 1
+      const column = lines[row].indexOf(label)
+      expect(column).toBeGreaterThanOrEqual(0)
+      await ui.mockMouse.click(column, row)
+    }
+
+    await clickFooter("↓")
+    await ui.waitForFrame(frame => frame.includes("› Glass Skylight"))
+    await clickFooter("Details")
+    await ui.waitForFrame(frame => frame.includes("Genre") && frame.includes("jazz"))
+
+    ui.mockInput.pressKey("f")
+    await ui.waitForFrame(frame => frame.includes("Discovery options"))
+    await clickFooter("Back")
+    await ui.waitForFrame(frame => frame.includes("Glass Skylight") && frame.includes("Genre"))
+    await clickFooter("Back")
+    await ui.waitForFrame(frame => frame.includes("2 tracks"))
   })
 })

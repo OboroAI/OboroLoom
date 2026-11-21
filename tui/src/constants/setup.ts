@@ -12,18 +12,18 @@ export const setupForms = {
       { key: "artist", label: "Artist", example: "Required" },
       { key: "album", label: "Album", example: "Optional" },
       { key: "genre", label: "Genre", example: "Optional" },
-      { key: "file", label: "Audio path", example: "Optional · absolute or relative to catalog" },
+      { key: "file", label: "Audio path", example: "File path" },
     ],
   },
   import: {
     title: "Import music library", action: "Import",
-    fields: [{ key: "path", label: "Source", example: "~/Music or catalog.json" }],
+    fields: [{ key: "path", label: "Source", example: "Folder or catalog.json" }],
   },
   options: {
     title: "Discovery options", action: "Search",
     fields: [
-      { key: "description", label: "Description", example: "Text search · leave empty for a reference" },
-      { key: "track", label: "Reference ID", example: "Selected library track" },
+      { key: "description", label: "Description", example: "Text or reference" },
+      { key: "track", label: "Reference ID", example: "Track ID" },
       { key: "start", label: "Start", example: "Seconds or MM:SS" },
       { key: "end", label: "End", example: "Seconds or MM:SS" },
       { key: "genre", label: "Genre", example: "ambient, jazz…" },
@@ -38,11 +38,11 @@ export const setupForms = {
   },
   providers: {
     title: "Connect provider configuration", action: "Connect",
-    fields: [{ key: "path", label: "Config JSON", example: "Personal provider file · blank to disconnect" }],
+    fields: [{ key: "path", label: "Config JSON", example: "Blank to disconnect" }],
   },
   providerCheck: {
-    title: "Check provider", action: "Test connection",
-    fields: [{ key: "provider", label: "Provider", example: "lastfm, deezer, spotify, navidrome, openAudio" }],
+    title: "Check provider", action: "Test",
+    fields: [{ key: "provider", label: "Provider", example: "lastfm, deezer, spotify, navidrome, open-audio" }],
   },
   audio: {
     title: "Audio runtime",
@@ -56,3 +56,11 @@ export const setupForms = {
     ],
   },
 } as const
+
+export const discoveryFilters = [
+  { key: "s", setting: "hideSeen", label: "Hide seen" },
+  { key: "x", setting: "hideLibrary", label: "External only" },
+  { key: "k", setting: "hideKnown", label: "Hide known" },
+] as const
+
+export const setupLayout = { contentWidth: 78, fieldLabelWidth: 12, sourceNameWidth: 16, shortTestWidth: 32 } as const

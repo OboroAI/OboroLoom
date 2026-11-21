@@ -48,6 +48,7 @@ export function createTrackList(rows: Accessor<Track[]>) {
 
   return {
     visibleRows, chosen, details, pageSize, reset, move, scroll,
+    number: (index: number) => cursorAt(index) + 1,
 
     select: (index: number) => setSelected(cursorAt(index)),
     isSelected: (index: number) => cursorAt(index) === selected(),

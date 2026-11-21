@@ -1,24 +1,27 @@
 import { For, Show } from "solid-js"
-import { colors } from "../constants/tui"
+import { colors, layout } from "../constants/tui"
 import type { StateProps } from "../types/tui"
-import { Button } from "./controls"
+import { Button, Line } from "./controls"
 
 export function TabBar({ state }: StateProps) {
-  return <box flexShrink={0} backgroundColor={colors.panel} flexDirection="column" border={["bottom"]} borderColor={colors.border}>
-    <Show when={state.layout.compactTabs()} fallback={
-      <For each={state.layout.tabGroups()}>{(group) =>
-        <box flexDirection="row" height={1}>
-          <For each={group}>{(tab) =>
-            <Button label={state.t(tab)} action={() => state.navigate(tab)} active={state.tab() === tab} />
-          }</For>
-        </box>
+  const { navigation } = state
+
+  return <box flexShrink={0} height={2} flexDirection="row" alignItems="flex-start"
+    paddingX={1} backgroundColor={colors.panel} border={["bottom"]} borderColor={colors.border}>
+    <Show when={navigation.wordmark()}>
+      <box width={layout.wordmarkWidth} flexShrink={0} height={1}>
+        <Line color={colors.text}><span style={{ fg: colors.accent }}>◒ </span><strong>oboro music</strong></Line>
+      </box>
+    </Show>
+    <Show when={navigation.compact()} fallback={
+      <For each={navigation.items()}>{item =>
+        <Button shortcut={item.key} label={item.label} active={state.tab() === item.tab}
+          action={() => state.navigate(item.tab)} />
       }</For>
     }>
-      <box flexDirection="row" height={1}>
-        <Button label="‹" action={() => state.cycle(-1)} />
-        <Button label={state.t(state.tab())} active action={() => state.navigate(state.tab())} />
-        <Button label="›" action={() => state.cycle(1)} />
-      </box>
+      <Button label="‹" action={() => state.cycle(-1)} />
+      <Button label={state.t(state.tab())} active action={() => state.navigate(state.tab())} />
+      <Button label="›" action={() => state.cycle(1)} />
     </Show>
   </box>
 }

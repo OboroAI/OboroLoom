@@ -60,3 +60,7 @@ export const onboardingRussian: Record<string, string> = {
   "Checking model and decoder…": "Проверка модели и декодера…", "Preparing search": "Подготовка запроса", "Finding recommendations": "Поиск рекомендаций",
   "Ranking recordings": "Ранжирование записей", "Search complete": "Поиск завершён",
 }
+
+export const countLabels: Record<string, string> = {
+  track: "Записей", match: "Найдено", candidate: "Кандидатов", artist: "Исполнителей", album: "Альбомов",
+}

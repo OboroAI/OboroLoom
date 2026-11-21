@@ -1,10 +1,11 @@
 import { createMemo, createSignal, onCleanup } from "solid-js"
 import type { Accessor } from "solid-js"
-import { audioRuntime, prepareWeights, verifyLocalAnalyzer } from "../audio-setup"
-import { modelChoices, searchDepths } from "../constants/discovery"
-import { errorMessage, singleLine } from "../format"
+import { prepareWeights, verifyLocalAnalyzer } from "../audio-setup"
+import { searchDepths } from "../constants/discovery"
+import { errorMessage } from "../format"
 import type { MusicCore } from "../types/core"
 import type { DiscoveryModel, DiscoverySettings } from "../types/discovery"
+import type { SetupNotice } from "../types/setup"
 import type { SetupArea, SetupJob, Tab } from "../types/tui"
 
 export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: MusicCore) => void,
@@ -12,14 +13,12 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string>()
   const [job, setJob] = createSignal<SetupJob>()
-  const [providerMessage, setProviderMessage] = createSignal("")
-  const [audioMessage, setAudioMessage] = createSignal("")
+  const [providerMessage, setProviderMessage] = createSignal<SetupNotice>()
+  const [audioMessage, setAudioMessage] = createSignal<SetupNotice>()
   const settings = () => core().discovery.settings
-  const runtime = createMemo(() => audioRuntime(settings()))
   const activeModel = () => settings().model
   const usesModel = () => activeModel() !== "metadata"
-  const modelLabel = () => modelChoices.find(({ id }) => id === activeModel())?.label
-  const clearAudio = () => setAudioMessage("")
+  const clearAudio = () => setAudioMessage(undefined)
   const canConfigure = () => !saving() && !blocked()
   const canRunJob = () => !job() && canConfigure()
 
@@ -58,12 +57,12 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
     const setMessage = area === "Providers" ? setProviderMessage : setAudioMessage
     const controller = new AbortController()
     setJob({ area, controller })
-    setMessage(label)
+    setMessage({ text: label })
 
     try {
-      setMessage(await task(controller.signal))
+      setMessage({ text: await task(controller.signal) })
     } catch (cause) {
-      setMessage(controller.signal.aborted ? "Cancelled" : errorMessage(cause))
+      setMessage(controller.signal.aborted ? { text: "Cancelled" } : { text: errorMessage(cause), failed: true })
     } finally {
       setJob(undefined)
     }
@@ -97,19 +96,13 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
 
   return {
     saving, settings, configure, checkProvider, toggleProvider, testProvider, providerMessage, audioMessage, selectModel, cycleDepth,
-    verifyModel, downloadWeights, downloadTranslator, activeModel, usesModel, modelLabel, cancel, clearAudio,
+    verifyModel, downloadWeights, downloadTranslator, activeModel, usesModel, cancel, clearAudio,
     error: () => error() ?? core().discovery.error,
     running: (area: SetupArea) => job()?.area === area,
     onlineEnabled: () => settings().listenBrainz,
     canConfigure, canRunJob,
-    providerToggleLabel: () => settings().listenBrainz ? "Disable" : "Enable",
     waitingForAudio: () => usesModel() && !core().hasAudio,
-    depthLabel: () => `d Depth · ${settings().depth}`,
-    runtimeRows: createMemo(() => {
-      const { python, modelCache, device, ffmpeg, ffprobe } = runtime()
-
-      return [`Python · ${singleLine(python)}`, `Weights · ${singleLine(modelCache)}`,
-        `Device · ${singleLine(device)}`, `FFmpeg · ${singleLine(ffmpeg)}`, `ffprobe · ${singleLine(ffprobe)}`]
-    }),
+    providers: createMemo(() => core().providerStatus.filter(source => source.enabled && source.id !== "listenbrainz")),
+    providerError: () => core().providerError,
   }
 }

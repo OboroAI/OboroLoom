@@ -2,14 +2,23 @@ import { fileURLToPath } from "node:url"
 
 export const externalDiscoverySources = new Set(["listenbrainz", "lastfm", "deezer", "open-audio"])
 export const discoverySettingsFile = "discovery.json"
-export const modelChoices = [
+const standardModels = [
   { id: "metadata", key: "m", label: "Catalog metadata" },
   { id: "clap", key: "c", label: "CLAP" },
   { id: "music-clap", key: "u", label: "Music-CLAP" },
-  { id: "mert", key: "s", label: "MERT · experimental audio" },
-  { id: "mert-mixed", key: "x", label: "MERT Mixed · experimental audio" },
-  { id: "muq", key: "n", label: "MuQ-MuLan · experimental" },
-  { id: "hybrid", key: "h", label: "CLAP + MERT · experimental audio" },
+] as const
+
+const experimentalModels = [
+  { id: "mert", key: "s", label: "MERT" },
+  { id: "mert-mixed", key: "x", label: "MERT Mixed" },
+  { id: "muq", key: "n", label: "MuQ-MuLan" },
+  { id: "hybrid", key: "h", label: "CLAP + MERT" },
+] as const
+
+export const modelChoices = [...standardModels, ...experimentalModels] as const
+export const modelGroups = [
+  { title: "Search model", choices: standardModels },
+  { title: "Experimental", choices: experimentalModels },
 ] as const
 
 export const searchDepths = ["fast", "balanced", "deep"] as const

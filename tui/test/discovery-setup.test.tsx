@@ -33,7 +33,7 @@ test("ListenBrainz starts enabled and can be verified, searched and disabled bef
       await using ui = await testRender(() => <App core={core} />, { width: 84, height: 16, useMouse: true })
 
       ui.mockInput.pressKey("5")
-      const providers = await ui.waitForFrame((frame) => /ListenBrainz +On/.test(frame) && frame.includes("Test connection"))
+      const providers = await ui.waitForFrame((frame) => /ListenBrainz +l On/.test(frame) && frame.includes("Test connection"))
       expect(requests).not.toHaveBeenCalled()
 
       const testRow = providers.split("\n").findIndex((line) => line.includes("Test connection"))
@@ -41,7 +41,7 @@ test("ListenBrainz starts enabled and can be verified, searched and disabled bef
       await ui.mockMouse.click(testColumn, testRow)
       await waitForUpdate(ui, "Connected · 1 sample match")
       ui.mockInput.pressKey("1")
-      await ui.waitForFrame((frame) => frame.includes('Try "ambient" or "jazz"'))
+      await ui.waitForFrame((frame) => frame.includes("ListenBrainz genres") && frame.includes("Ambient"))
       ui.mockInput.pressKey("/")
       await ui.mockInput.typeText("ambient")
       ui.mockInput.pressEnter()
@@ -69,9 +69,9 @@ test("ListenBrainz starts enabled and can be verified, searched and disabled bef
       })
 
       ui.mockInput.pressKey("5")
-      await ui.waitForFrame((frame) => /ListenBrainz +On/.test(frame))
+      await ui.waitForFrame((frame) => /ListenBrainz +l On/.test(frame))
       ui.mockInput.pressKey("l")
-      await waitForUpdate(ui, "Enable")
+      await waitForUpdate(ui, "l Off")
       expect((await loadMusicCore()).discovery.settings.listenBrainz).toBe(false)
     })
   } finally {
@@ -91,7 +91,7 @@ test.skipIf(process.platform === "win32")("model setup works without a catalog a
     ui.mockInput.pressKey("4")
     await ui.waitForFrame((frame) => frame.includes("u Music-CLAP") && frame.includes("c CLAP"))
     ui.mockInput.pressKey("u")
-    await waitForUpdate(ui, "Mode · Music-CLAP")
+    await waitForUpdate(ui, "● u Music-CLAP")
     ui.mockInput.pressKey("d")
     await waitForUpdate(ui, "Depth · deep")
     ui.mockInput.pressKey("e")

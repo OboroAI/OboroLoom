@@ -33,8 +33,8 @@ export function trackDisplay(track: Track): TrackDisplay {
   return {
     title: singleLine(track.title),
     artist: singleLine(track.artist),
-    album: track.album ? `Album  ${singleLine(track.album)}` : undefined,
-    genre: track.genre ? `Genre  ${singleLine(track.genre)}` : undefined,
-    duration: track.duration === undefined ? undefined : `Time   ${duration(track.duration)}`,
+    album: track.album ? singleLine(track.album) : undefined,
+    genre: track.genre ? singleLine(track.genre) : undefined,
+    duration: track.duration === undefined ? undefined : duration(track.duration),
   }
 }

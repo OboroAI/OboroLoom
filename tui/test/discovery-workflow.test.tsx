@@ -54,7 +54,7 @@ test("starting a new search cancels the prior request and ignores a stale comple
       return old.promise
     }
     await using ui = await testRender(() => <App core={core} />, {width:90,height:18})
-    await ui.waitForFrame(frame => frame.includes("Search by title"))
+    await ui.waitForFrame(frame => frame.includes("Browse genres"))
     ui.mockInput.pressKey("/")
     await ui.mockInput.typeText("first")
     ui.mockInput.pressEnter()
@@ -68,7 +68,7 @@ test("starting a new search cancels the prior request and ignores a stale comple
     await ui.flush()
     expect(ui.captureCharFrame()).toContain("Relay")
     ui.mockInput.pressKey("r")
-    await ui.waitForFrame(frame => frame.includes("Search by title") && !frame.includes("Relay"))
+    await ui.waitForFrame(frame => frame.includes("Browse genres") && !frame.includes("Relay"))
   })
 })
 
@@ -134,7 +134,7 @@ test("Russian onboarding connects the demo and opens reference search options", 
     await click(frame, "Русский")
     await waitForUpdate(ui, "Поиск треков")
     ui.mockInput.pressKey("6")
-    await click(await ui.waitForFrame(frame => frame.includes("Демо-медиатека")), "Демо-медиатека")
+    await click(await ui.waitForFrame(frame => frame.includes("Каталог ·") && frame.includes("Демо-медиатека")), "Демо-медиатека")
     await waitForUpdate(ui, "Записей: 3")
     ui.mockInput.pressKey("2")
     await ui.waitForFrame(frame => frame.includes("Медиатека") && frame.includes("f Фрагмент"))
@@ -142,5 +142,33 @@ test("Russian onboarding connects the demo and opens reference search options", 
     await ui.waitForFrame(frame => frame.includes("Параметры поиска") && frame.includes("Секунды или ММ:СС"))
     const persisted = await loadMusicCore()
     expect(persisted.discovery.settings.language).toBe("ru")
+  })
+})
+
+test("genre picks run the selected library query by keyboard and mouse", async () => {
+  await withCleanConfig(async () => {
+    const initial = await loadMusicCore()
+    const offline = await initial.configure({ listenBrainz: false })
+    try {
+      const core = await connectDemo(offline.discovery)
+      await using ui = await testRender(() => <App core={core} />, { width: 80, height: 18, useMouse: true })
+      await ui.waitForFrame(frame => frame.includes("Browse genres"))
+      ui.mockInput.pressArrow("down")
+      ui.mockInput.pressEnter()
+      await waitForUpdate(ui, "Relay")
+      expect((await core.history.list())[0].request.text).toBe("electronic")
+
+      ui.mockInput.pressKey("r")
+      const home = await ui.waitForFrame(frame => frame.includes("Browse genres"))
+      const lines = home.split("\n")
+      const row = lines.findIndex(line => line.includes("ambient"))
+      expect(row).toBeGreaterThan(0)
+      await ui.mockMouse.click(lines[row].indexOf("ambient"), row)
+      await waitForUpdate(ui, "Tide")
+      expect((await core.history.list())[0].request.text).toBe("ambient")
+    } finally {
+      await offline.close()
+      await initial.close()
+    }
   })
 })
