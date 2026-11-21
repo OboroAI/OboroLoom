@@ -1,33 +1,47 @@
 import { For, Show } from "solid-js"
 import { colors } from "../constants/tui"
+import { singleLine } from "../format"
 import type { StateProps } from "../types/tui"
-import { Action, Line } from "./controls"
-import { MemoryListRow } from "./MemoryListRow"
+import { Button, Line } from "./controls"
 
 export function MemoryPane({ state }: StateProps) {
-  const { memory, t } = state
-
-  return <box flexGrow={1} minHeight={0}>
-    <scrollbox ref={memory.setScroll} onSizeChange={memory.reveal} flexGrow={1} minHeight={0}>
-      <Show when={memory.sections().length} fallback={
-        <Show when={!state.search.memoryNotice()}>
-          <Line color={colors.muted}>{t("No saved music yet")}</Line>
-          <Action shortcut="/" label={t("Find music")} action={state.focusSearch} />
+  return <scrollbox ref={state.memory.setScroll} flexGrow={1} minHeight={0}>
+    <Line color={colors.muted}>{state.t("Saved searches")}</Line>
+    <Show when={state.info.historyRows().length} fallback={<text fg={colors.text}>{state.t("Run a search in Discovery to start your history.")}</text>}>
+      <For each={state.info.historyRows()}>{entry => <box id={entry.id}>
+        <box flexDirection="row" height={1}>
+          <Line grow color={state.memory.selected()?.id === entry.id ? colors.accent : colors.text}>{entry.query}</Line>
+          <Line color={colors.muted}>{entry.count}</Line>
+        </box>
+        <box flexDirection="row" flexWrap="wrap">
+          <Button label={state.t("Replay")} action={() => state.actions.replay(entry.request)} />
+          <Button label={state.t("Options")} action={() => state.actions.openOptions(entry.request)} />
+        </box>
+      </box>}</For>
+    </Show>
+    <Line color={colors.accent}>{state.t("Liked tracks")}</Line>
+    <For each={state.search.likes()}>{entry => <box id={`rating:${entry.searchId}:${entry.trackId}`}>
+      <Line color={state.memory.selected()?.favorite?.trackId === entry.trackId ? colors.accent : colors.text}>
+        {singleLine(entry.track.title)} — {singleLine(entry.track.artist)}
+      </Line>
+      <box flexDirection="row" flexWrap="wrap">
+        <Button label={state.t("Play / link")} action={() => state.actions.play(entry.track)} />
+        <Button label={state.t("Remove")} action={() => void state.search.rate(entry.searchId, entry.trackId, "remove")} />
+        <Show when={state.memory.canReplay(entry.request)}>
+          <Button label={state.t("Replay")} action={() => state.actions.replay(entry.request)} />
+          <Button label={state.t("Options")} action={() => state.actions.openOptions(entry.request)} />
         </Show>
-      }>
-        <For each={memory.sections()}>{(section, index) =>
-          <box flexShrink={0} marginTop={index() === 0 ? 0 : 1}>
-            <box height={1} paddingLeft={1}>
-              <Line color={colors.muted}><strong>{t(section.label)}</strong>{"  "}{section.rows.length}</Line>
-            </box>
-            <For each={section.rows}>{row =>
-              <MemoryListRow row={row} t={t} active={memory.isSelected(row.id)} select={() => memory.select(row.id)} />
-            }</For>
-          </box>
-        }</For>
-      </Show>
-    </scrollbox>
-    <Show when={state.actions.message()}>{value => <Line color={colors.muted}>{t(value())}</Line>}</Show>
-    <Show when={state.search.memoryNotice()}>{value => <text flexShrink={0} fg={colors.danger}>{t(value())}</text>}</Show>
-  </box>
+      </box>
+    </box>}</For>
+    <Show when={state.actions.queue().length}>
+      <Line color={colors.accent}>{state.t("Smart queue")}</Line>
+      <Button label={state.t("Play queue")} action={state.actions.playQueue} />
+      <For each={state.actions.queue()}>{entry => <box flexDirection="row">
+        <Button label={state.t("Play")} action={() => state.actions.play(entry.track)} />
+        <Line grow>{singleLine(entry.track.title)} · {entry.source} · {entry.reason}</Line>
+      </box>}</For>
+    </Show>
+    <For each={state.actions.details()}>{value => <text fg={colors.text} wrapMode="char">{value}</text>}</For>
+    <Show when={state.actions.message() || state.search.memoryNotice()}>{value => <text fg={colors.muted}>{value()}</text>}</Show>
+  </scrollbox>
 }

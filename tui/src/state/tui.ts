@@ -4,16 +4,15 @@ import { translate } from "../language"
 import { tabs } from "../constants/tui"
 import { connectDemo, useDefaultCatalog } from "../core"
 import { errorMessage } from "../format"
-import { createDiscoveryHome } from "./discovery-home"
 import { createDiscoverySetup } from "./discovery-setup"
 import { createLibraryActions } from "./library-actions"
 import { createInfoState } from "./info"
 import { createMemoryState } from "./memory"
 import { useTuiKeyboard } from "./keyboard"
-import { createNavigation, useTuiLayout } from "./layout"
+import { useTuiLayout } from "./layout"
 import { createSearchState, searchTableLabel } from "./search"
 import { createSetupEditor } from "./setup-editor"
-import { createSetupCommands } from "./setup-shortcuts"
+import { handleSetupShortcut } from "./setup-shortcuts"
 import { createTrackList } from "./track-list"
 import type { MusicCore } from "../types/core"
 import type { Overlay, SearchTab, SetupFormMode, Tab } from "../types/tui"
@@ -36,7 +35,7 @@ export function createTuiState(initialCore: MusicCore) {
   onCleanup(() => void core().close())
 
   const search = createSearchState(core)
-  const info = createInfoState(core, reloading, search.lastDiscovery)
+  const info = createInfoState(core, reloading, search.history, search.lastDiscovery)
 
   const searchTab = createMemo(() => {
     const current = tab()
@@ -63,8 +62,6 @@ export function createTuiState(initialCore: MusicCore) {
     if (mode === "audio") setup.clearAudio()
   }, input => actions.replay(input), id => void setup.checkProvider(id))
   const actions = createLibraryActions(core, search, setupEditor, tab, navigate, list.chosen, list.reset)
-  const home = createDiscoveryHome(core, search, actions.replay)
-  const browsingGenres = () => searchTab() === "Discovery" && home.active() && home.picks().length > 0
   const memory = createMemoryState(search, actions)
   const setup = createDiscoverySetup(core, applyCore, () => reloading() || setupEditor.isOpen())
 
@@ -149,6 +146,7 @@ export function createTuiState(initialCore: MusicCore) {
   const openConnectCatalog = () => openEditor("connect")
   const openAddTrack = () => openEditor("add")
   const openRuntime = () => openEditor("audio")
+  const openSettings = () => navigate("Settings")
   const openProviders = () => navigate("Providers")
 
   async function submit(text: string) {
@@ -175,14 +173,8 @@ export function createTuiState(initialCore: MusicCore) {
     if (!layout.showDetails()) setOverlay("track")
   }
 
-  function move(amount: number) {
-    if (browsingGenres()) home.move(amount)
-    else list.move(amount)
-  }
-
   function openTrack() {
-    if (browsingGenres()) home.open()
-    else if (list.chosen()) setOverlay("track")
+    if (list.chosen()) setOverlay("track")
   }
 
   function toggleHelp() {
@@ -197,31 +189,42 @@ export function createTuiState(initialCore: MusicCore) {
     else if (!setup.cancel(tab()) && !actions.cancel() && searchTab()) search.cancel(searchTab())
   }
 
+  function footerAction() {
+    if (setupEditor.isOpen() || overlay()) escape()
+    else toggleHelp()
+  }
+
+  function footerHint() {
+    if (setupEditor.isOpen()) return "Tab fields"
+    if (overlay()) return "Esc back"
+
+    return layout.footerHint(tab())
+  }
+
   const t = (label: string) => translate(label, core().discovery.settings.language)
   const toggleLanguage = () => setup.configure({ language: core().discovery.settings.language === "ru" ? "en" : "ru" })
-  const connectDemoCatalog = () => updateCatalog(() => connectDemo(core().discovery))
-  const commands = createSetupCommands(setup, openEditor, connectDemoCatalog, actions.index, toggleLanguage)
-  const navigation = createNavigation(layout.width, t)
+  const providerRows = () => [...(core().providerError ? [core().providerError!] : []),
+    ...core().providerStatus.filter(p => p.enabled && p.id !== "listenbrainz").map(p => `${p.name} · ${p.role ?? "recommendations"}`)]
   const quit = () => renderer.destroy()
-  const submitCurrentQuery = () => submit(view().query)
+
   useTuiKeyboard({
     quit, escape, cycle, editing, toggleHelp, focusSearch, navigate, overlay,
-    tab, reloadCatalog, searchTab, move, pageSize: list.pageSize, openTrack,
-    setupEditor, openConnectCatalog, openAddTrack, resetCatalog, trackShortcut: actions.trackShortcut,
-    setupShortcut: (key) => (tab() === "Memory" && memory.shortcut(key)) || actions.shortcut(key) || commands(tab(), key),
+    tab, reloadCatalog, searchTab, move: list.move, pageSize: list.pageSize, openTrack,
+    setupEditor, openConnectCatalog, openAddTrack, resetCatalog,
+    setupShortcut: (key) => (tab() === "Memory" && memory.shortcut(key)) || actions.shortcut(key) || handleSetupShortcut(tab(), key, setup, openRuntime),
   })
 
   return {
-    connectDemo: connectDemoCatalog,
+    connectDemo: () => updateCatalog(() => connectDemo(core().discovery)),
     languageSwitch: () => core().discovery.settings.language === "ru" ? "English" : "Русский",
-    t, toggleLanguage, commands, browsingGenres, navigation, home, memory, actions, search, openEditor, layout, info, list, tab, overlay, editing, reloading, searchTab, infoTab,
-    setupEditor, setup, openRuntime, canAddTrack, openConnectCatalog, openAddTrack, resetCatalog,
+    t, toggleLanguage, providerRows, memory, actions, search, openEditor, layout, info, list, tab, overlay, editing, reloading, searchTab, infoTab,
+    setupEditor, setup, openRuntime, canAddTrack, openConnectCatalog, openAddTrack, openSettings, resetCatalog,
     showDefaultCatalogAction, catalogActionError,
 
-    move, openTrack, escape, toggleHelp, navigate, cycle, submit, setQuery, focusSearch, selectTrack, quit, reloadCatalog,
+    navigate, cycle, submit, setQuery, focusSearch, selectTrack, quit, reloadCatalog, footerAction,
 
     query: () => view().query,
-    submitCurrentQuery,
+    submitCurrentQuery: () => submit(view().query),
     searchPlaceholder: () => t(tab() === "Library" ? "Filter library" : "Search tracks"),
     showSearchSettings: () => searchTab() === "Discovery" && !reloading() && !core().library.length,
     showProviderSetup: () => searchTab() === "Discovery" && !core().library.length && !setup.onlineEnabled(),
@@ -229,6 +232,9 @@ export function createTuiState(initialCore: MusicCore) {
 
     tableLabel: () => t(searchTableLabel(core(), searchTab() ?? "Discovery", view(), {
       pending: search.pending[searchTab() ?? "Discovery"], progress: searchTab() === "Discovery" ? search.progress() || undefined : undefined, reloading: reloading(), count: rows().length,
-    }, search.kind())),
+    })),
+
+    footerHint,
+    footerActionLabel: () => setupEditor.isOpen() || overlay() ? "Back" : "? keys",
   }
 }

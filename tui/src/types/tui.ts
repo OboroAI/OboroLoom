@@ -49,7 +49,6 @@ export interface LineProps {
 }
 
 export interface ButtonProps {
-  shortcut?: string
   label: string
   action: () => void
   active?: boolean
@@ -57,22 +56,13 @@ export interface ButtonProps {
   width?: number
 }
 
-export interface RecordSleeveProps {
-  label: string
-  open: () => void
-}
-
-export interface ShortcutGroupProps {
+export interface ProviderCardProps {
   title: string
-  rows: readonly (readonly [string, string])[]
-  t: (label: string) => string
+  description: string
+  enabled: boolean
+  children?: JSX.Element
   columns: boolean
-}
-
-export interface KeyCommand {
-  shortcut: string
-  label: string
-  action: () => void
+  statusLabel: string
 }
 
 export type TuiState = ReturnType<typeof createTuiState>
@@ -111,7 +101,6 @@ export interface KeyboardActions {
   tab: Accessor<Tab>
   reloadCatalog: () => Promise<void>
   setupEditor: SetupEditorState
-  trackShortcut: (key: string) => boolean
   setupShortcut: (key: string) => boolean
   openConnectCatalog: () => void
   openAddTrack: () => void

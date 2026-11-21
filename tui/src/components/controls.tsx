@@ -1,7 +1,6 @@
-import { Show } from "solid-js"
-import { createButtonState } from "../state/pointer"
-import type { ButtonProps, LineProps } from "../types/tui"
 import { colors } from "../constants/tui"
+import { onLeftClick } from "../state/pointer"
+import type { ButtonProps, LineProps } from "../types/tui"
 
 export function Line(props: LineProps) {
   return <text fg={props.color ?? colors.text} wrapMode="none" truncate selectable={false}
@@ -10,16 +9,12 @@ export function Line(props: LineProps) {
 }
 
 export function Button(props: ButtonProps) {
-  const button = createButtonState(props)
-
-  return <box height={1} width={props.width} paddingX={1} flexShrink={0} overflow="hidden"
-    backgroundColor={button.background()} onMouseOver={button.enter} onMouseOut={button.leave} onMouseDown={button.press}>
-    <Line color={button.foreground()}>
-      <Show when={props.shortcut}>
-        <span style={{ fg: button.keyColor() }}>{props.shortcut}{props.label && " "}</span>
-      </Show>
-      {props.label}
-    </Line>
+  return <box backgroundColor={props.disabled ? colors.background : props.active ? colors.accent : colors.panel} height={1}
+    width={props.width} paddingX={1} flexShrink={0} overflow="hidden"
+    onMouseDown={onLeftClick(() => {
+      if (!props.disabled) props.action()
+    }, true)}>
+    <Line color={props.active && !props.disabled ? colors.background : colors.muted}>{props.label}</Line>
   </box>
 }
 

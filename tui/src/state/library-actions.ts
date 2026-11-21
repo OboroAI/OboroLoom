@@ -1,9 +1,8 @@
-import { createMemo, createSignal, onCleanup } from "solid-js"
+import { createSignal, onCleanup } from "solid-js"
 import type { Accessor } from "solid-js"
 import { duration, errorMessage, singleLine } from "../format"
 import { libraryKinds } from "../constants/search"
 import { describeRequest } from "../search-input"
-import type { TrackAction } from "../types/music-view"
 import type { MusicCore, Track } from "../types/core"
 import type { Rating, SearchRequest } from "../types/search"
 import type { SetupEditorState, SetupFormValues, Tab } from "../types/tui"
@@ -104,9 +103,7 @@ export function createLibraryActions(core: Accessor<MusicCore>, search: ReturnTy
       const entries = await core().queue(track.id, [], 24, signal)
       signal.throwIfAborted()
       setQueue(entries)
-      if (!entries.length) return "Queue is empty."
-      if (tab() === "Library") navigate("Memory")
-      return ""
+      return entries.length ? `Queue · ${entries.length} tracks · open Memory` : "Queue is empty."
     })
   }
 
@@ -142,46 +139,17 @@ export function createLibraryActions(core: Accessor<MusicCore>, search: ReturnTy
     })
   }
 
-  function playbackCommand(track: Track): TrackAction[] {
-    const audio = track.canPreview ?? track.hasAudio
-    if (!audio && !track.url) return []
-    return [{ key: "p", label: audio ? "Play" : "Open link", run: () => play() }]
-  }
-
-  const trackCommands = createMemo(() => {
-    const track = selected()
-    const page = tab()
-    if (!track) return []
-    if (page === "Library" && search.kind() !== "track") return []
-    if (page !== "Library" && page !== "Discovery") return []
-
-    const commands = playbackCommand(track)
-    if (page === "Library") {
-      commands.push({ key: "s", label: "Similar", run: () => similar() },
-        { key: "f", label: "Fragment", run: () => similar(true) },
-        { key: "y", label: "Queue", run: smartQueue })
-    } else if (search.lastDiscovery()?.searchId) {
-      commands.push({ key: "l", label: "Like", run: () => void rate("like") },
-        { key: "d", label: "Dislike", run: () => void rate("dislike") },
-        { key: "n", label: "Known", run: () => void rate("known") })
-    }
-    commands.push({ key: "e", label: "Credits", run: enrich })
-    return commands
-  })
-
-  function trackShortcut(key: string) {
-    const command = trackCommands().find(command => command.key === key)
-    if (!command) return false
-    command.run()
-    return true
-  }
-
   function shortcut(key: string) {
     if (tab() === "Library") {
       switch (key) {
+        case "s": similar(); return true
+        case "f": similar(true); return true
         case "g": changeKind(); return true
         case "i": editor.open("import"); return true
         case "b": index(); return true
+        case "y": smartQueue(); return true
+        case "p": play(); return true
+        case "e": enrich(); return true
       }
     }
     if (tab() === "Discovery") {
@@ -189,11 +157,16 @@ export function createLibraryActions(core: Accessor<MusicCore>, search: ReturnTy
         case "o": openOptions(); return true
         case "x": search.cancel("Discovery"); return true
         case "r": search.reset("Discovery"); setSavedRequest(undefined); return true
+        case "l": void rate("like"); return true
+        case "p": play(); return true
+        case "d": void rate("dislike"); return true
+        case "n": void rate("known"); return true
+        case "e": enrich(); return true
       }
     }
-    return trackShortcut(key)
+    return false
   }
 
-  return { trackCommands, trackShortcut, replay, submit, similar, openOptions, changeKind, rate, index, play, playQueue, smartQueue, enrich, message, details, queue, task,
+  return { replay, submit, similar, openOptions, changeKind, rate, index, play, playQueue, smartQueue, enrich, message, details, queue, task,
     shortcut, cancel, clear() { cancel(); setQueue([]); setDetails([]); setMessage(""); setSavedRequest(undefined) } }
 }

@@ -1,13 +1,21 @@
 import { createMemo } from "solid-js"
 import { modelChoices } from "../constants/discovery"
 import { catalogSourceLabels } from "../constants/tui"
-import { countLabel, singleLine } from "../format"
+import { countLabel, matchCount, singleLine } from "../format"
 import type { Accessor } from "solid-js"
 import type { MusicCore } from "../types/core"
+import { describeRequest } from "../search-input"
+import type { HistoryEntry } from "../types/search"
 import type { DiscoveryRun } from "../types/tui"
 
 export function createInfoState(core: Accessor<MusicCore>, reloading: Accessor<boolean>,
-  lastDiscovery: Accessor<DiscoveryRun | undefined>) {
+  history: Accessor<HistoryEntry[]>, lastDiscovery: Accessor<DiscoveryRun | undefined>) {
+  const historyRows = createMemo(() => history().map(entry => ({
+    id: entry.id, request: entry.request,
+    query: singleLine(describeRequest(entry.request)),
+    count: matchCount(entry.results.length),
+  })))
+
   const lastRun = createMemo(() => {
     const run = lastDiscovery()
     if (!run) return undefined
@@ -34,13 +42,13 @@ export function createInfoState(core: Accessor<MusicCore>, reloading: Accessor<b
 
     const { catalog, library } = core()
     if (catalog === "error") return "Load error"
-    if (catalog === "missing") return "Not connected"
+    if (catalog === "missing") return "No catalog yet"
 
     return library.length ? countLabel(library.length, "track") : "Empty catalog"
   }
 
   return {
-    lastRun, providersUsed, catalogStatus,
+    historyRows, lastRun, providersUsed, catalogStatus,
 
     catalogError: () => reloading() ? undefined : core().error,
     settingsError: () => core().settingsError,

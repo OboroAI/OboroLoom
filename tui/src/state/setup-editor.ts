@@ -1,11 +1,9 @@
 import type { ScrollBoxRenderable } from "@opentui/core"
 import { batch, createEffect, createMemo, createSignal, type Accessor } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
-import { audioRuntime } from "../audio-setup"
 import { buildRequest } from "../search-input"
 import type { SearchRequest } from "../types/search"
 import { resolveEnteredPath } from "../catalog-files"
-import { defaultDiscoverySettings } from "../constants/discovery"
 import { setupForms } from "../constants/setup"
 import { connectCatalog } from "../core"
 import { audioDevice, executablePath } from "../discovery-settings"
@@ -33,11 +31,6 @@ export function createSetupEditor(core: Accessor<MusicCore>, onSaved: (next: Mus
   })
 
   const [hint, setHint] = createSignal("")
-  const audioDefaults = createMemo<SetupFormValues | undefined>(() => mode() === "audio" ? audioRuntime(defaultDiscoverySettings) : undefined)
-
-  function placeholder(key: SetupFormField, fallback: string) {
-    return audioDefaults()?.[key] ?? fallback
-  }
 
   function open(next: SetupFormMode, initial: SetupFormValues = {}, message = "") {
     const { python, modelCache, device, ffmpeg, ffprobe } = core().discovery.settings
@@ -143,7 +136,7 @@ export function createSetupEditor(core: Accessor<MusicCore>, onSaved: (next: Mus
   }
 
   return {
-    hint, placeholder, form, values, field, error, busy, open, close, focusField, cycleField, setValue, setScrollbox, submit,
+    hint, form, values, field, error, busy, open, close, focusField, cycleField, setValue, setScrollbox, submit,
     isOpen: () => mode() !== undefined,
     actionLabel: () => busy() ? "Saving…" : form()?.action,
   }

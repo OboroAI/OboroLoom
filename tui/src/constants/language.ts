@@ -19,9 +19,9 @@ export const russian: Record<string, string> = {
 
 export const onboardingRussian: Record<string, string> = {
   "On": "Вкл", "Off": "Выкл", "Catalog": "Каталог", "Source": "Источник", "Local tracks": "Локальные треки",
-  "Used in last search": "Источники последнего поиска", "Manage sources for Discovery.": "Выберите источники рекомендаций.",
-  "Discover music by genre.": "Рекомендации по треку, исполнителю и жанру.",
-  "Searches tracks you add to your local catalog.": "Поиск по записям вашей локальной медиатеки.",
+  "Used in last search": "Источники последнего поиска",
+  "Genre recommendations": "Рекомендации по жанрам", "Your music catalog": "Ваш каталог",
+  "l toggle   t test   ↑↓ scroll": "l вкл/выкл   t тест   ↑↓ прокрутка",
   'Try "ambient" or "jazz" with ListenBrainz.': 'Введите «ambient» или «jazz» для поиска в ListenBrainz.',
   "No catalog yet.": "Каталог ещё не подключён.", "No catalog yet": "Каталог ещё не подключён",
   "Empty catalog": "Каталог пуст", "Load error": "Ошибка загрузки", "Cancel test": "Отменить проверку",
@@ -59,8 +59,4 @@ export const onboardingRussian: Record<string, string> = {
   "Preparing model weights…": "Подготовка весов модели…", "Preparing Russian translator…": "Подготовка русского переводчика…",
   "Checking model and decoder…": "Проверка модели и декодера…", "Preparing search": "Подготовка запроса", "Finding recommendations": "Поиск рекомендаций",
   "Ranking recordings": "Ранжирование записей", "Search complete": "Поиск завершён",
-}
-
-export const countLabels: Record<string, string> = {
-  track: "Записей", match: "Найдено", candidate: "Кандидатов", artist: "Исполнителей", album: "Альбомов",
 }

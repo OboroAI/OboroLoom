@@ -125,22 +125,21 @@ export function createSearchState(core: Accessor<MusicCore>) {
     lastDiscovery, cancel, reset, clearResults, run, setQuery: (page: SearchTab, value: string) => setViews(page, "query", value) }
 }
 
-function discoveryPrompt(core: MusicCore) {
-  if (core.error) return core.error
-  return !core.library.length && !core.discovery.settings.listenBrainz ? "No catalog" : ""
-}
-
-function resultLabel(view: SearchView, count: number) {
-  const label = matchCount(count)
-  return view.query.trim() === view.submitted ? label : `${label} · ${singleLine(view.submitted)}`
-}
-
-export function searchTableLabel(core: MusicCore, page: SearchTab, view: SearchView, options: SearchStatus, kind: LibraryKind = "track") {
+export function searchTableLabel(core: MusicCore, page: SearchTab, view: SearchView, options: SearchStatus) {
   if (options.reloading) return page === "Library" ? "Refreshing library…" : "Reloading catalog…"
-  if (options.pending) return options.progress ?? "Searching…"
+  if (options.pending) return options.progress ?? "Searching Music Core…"
   if (view.notice) return view.notice
-  if (view.results?.length === 0) return "No matches"
-  if (view.submitted) return resultLabel(view, options.count)
-  if (page === "Library") return options.count ? countLabel(options.count, kind) : "No tracks yet."
+  if (view.results?.length === 0) return "No matches. Try another query."
+  if (view.submitted) return `${matchCount(options.count)} · ${singleLine(view.submitted)}`
+  if (page === "Library") return options.count ? countLabel(options.count, "track") : "No tracks yet."
   return discoveryPrompt(core)
+}
+
+function discoveryPrompt(core: MusicCore) {
+  const trackCount = core.library.length
+  if (core.discovery.settings.listenBrainz && !trackCount) return 'Try "ambient" or "jazz" with ListenBrainz.'
+  if (core.error) return core.error
+  if (core.catalog === "missing") return "No catalog yet."
+  if (!trackCount) return "No tracks yet."
+  return "Search by title, artist, album or genre."
 }
