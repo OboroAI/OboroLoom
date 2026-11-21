@@ -24,7 +24,10 @@ test("keyboard search uses Music Core and keeps typed shortcuts in the input", a
   await withCatalog([firstTrack, secondTrack], async (path) => {
     const core = await loadMusicCore(path)
     await using ui = await testRender(() => <App core={core} />, { width: 100, height: 20 })
-    await ui.waitForFrame((frame) => frame.includes("Search by title"))
+    const start = await ui.waitForFrame((frame) => frame.includes("Search by title"))
+    expect(start).not.toContain("Track details")
+    const searchColumn = start.split("\n").find(line => line.includes("Search ↵"))?.indexOf("Search ↵")
+    expect(searchColumn).toBeGreaterThan(0)
 
     ui.mockInput.pressKey("/")
     await ui.mockInput.typeText("quarry")
@@ -33,6 +36,8 @@ test("keyboard search uses Music Core and keeps typed shortcuts in the input", a
     let frame = await ui.waitForFrame((frame) => frame.includes("1 match"))
     expect(frame).toContain("Glass Skylight")
     expect(frame).not.toContain("Evening Radial")
+    expect(frame).toContain("Track details")
+    expect(frame.split("\n").find(line => line.includes("Search ↵"))?.indexOf("Search ↵")).toBe(searchColumn)
 
     ui.mockInput.pressTab()
     frame = await ui.waitForFrame((frame) => frame.includes("Filter library") && frame.includes("2 tracks"))
@@ -107,7 +112,7 @@ test("mouse navigation and the track list work in narrow and resized terminal wi
     await ui.waitForFrame((frame) => frame.includes("24 tracks") && frame.includes("Archive 07"))
 
     ui.resize(36, 12)
-    const compact = await ui.waitForFrame((frame) => !frame.includes("TRACK DETAILS") && frame.includes("Archive 00"))
+    const compact = await ui.waitForFrame((frame) => !frame.includes("Track details") && frame.includes("Archive 00"))
     const row = compact.split("\n").findIndex((line) => line.includes("Archive 01"))
     expect(row).toBeGreaterThan(0)
 

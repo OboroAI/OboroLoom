@@ -56,6 +56,7 @@ export function createTuiState(initialCore: MusicCore) {
   })
 
   const list = createTrackList(rows)
+  const sidebarTrack = () => layout.showDetails() ? list.details() : undefined
   const setupEditor = createSetupEditor(core, (next, mode) => {
     applyCore(next)
     if (mode === "add" || mode === "import") navigate("Library")
@@ -146,8 +147,6 @@ export function createTuiState(initialCore: MusicCore) {
   const openConnectCatalog = () => openEditor("connect")
   const openAddTrack = () => openEditor("add")
   const openRuntime = () => openEditor("audio")
-  const openSettings = () => navigate("Settings")
-  const openProviders = () => navigate("Providers")
 
   async function submit(text: string) {
     const page = searchTab()
@@ -202,7 +201,19 @@ export function createTuiState(initialCore: MusicCore) {
   }
 
   const t = (label: string) => translate(label, core().discovery.settings.language)
+  const languageLabel = () => t(core().discovery.settings.language === "ru" ? "Language · RU" : "Language · EN")
   const toggleLanguage = () => setup.configure({ language: core().discovery.settings.language === "ru" ? "en" : "ru" })
+  const canResetDiscovery = () => Boolean(search.lastDiscovery() || search.views.Discovery.submitted)
+  const canLikeTrack = () => Boolean(search.lastDiscovery()?.searchId && list.chosen())
+  const showDiscoveryActions = () => searchTab() === "Discovery" && (search.pending.Discovery || canResetDiscovery())
+  const showConnectCatalog = () => searchTab() === "Discovery" && !reloading() && !search.pending.Discovery
+    && !rows().length && core().catalog !== "ready" && !core().hasExternalDiscovery
+
+  function searchPlaceholder() {
+    const compact = layout.compactSearch()
+    if (tab() === "Library") return t(compact ? "Filter" : "Filter library")
+    return t(compact ? "Search" : "Search tracks")
+  }
   const providerRows = () => [...(core().providerError ? [core().providerError!] : []),
     ...core().providerStatus.filter(p => p.enabled && p.id !== "listenbrainz").map(p => `${p.name} · ${p.role ?? "recommendations"}`)]
   const quit = () => renderer.destroy()
@@ -216,19 +227,18 @@ export function createTuiState(initialCore: MusicCore) {
 
   return {
     connectDemo: () => updateCatalog(() => connectDemo(core().discovery)),
-    languageSwitch: () => core().discovery.settings.language === "ru" ? "English" : "Русский",
-    t, toggleLanguage, providerRows, memory, actions, search, openEditor, layout, info, list, tab, overlay, editing, reloading, searchTab, infoTab,
-    setupEditor, setup, openRuntime, canAddTrack, openConnectCatalog, openAddTrack, openSettings, resetCatalog,
+    t, languageLabel, toggleLanguage, providerRows, memory, actions, search, openEditor, layout, info, list, tab, overlay, editing, reloading, searchTab, infoTab,
+    setupEditor, setup, openRuntime, canAddTrack, openConnectCatalog, openAddTrack, resetCatalog, sidebarTrack,
     showDefaultCatalogAction, catalogActionError,
 
     navigate, cycle, submit, setQuery, focusSearch, selectTrack, quit, reloadCatalog, footerAction,
 
     query: () => view().query,
     submitCurrentQuery: () => submit(view().query),
-    searchPlaceholder: () => t(tab() === "Library" ? "Filter library" : "Search tracks"),
-    showSearchSettings: () => searchTab() === "Discovery" && !reloading() && !core().library.length,
-    showProviderSetup: () => searchTab() === "Discovery" && !core().library.length && !setup.onlineEnabled(),
-    openProviders,
+    searchPlaceholder,
+    canLikeTrack, canResetDiscovery, showDiscoveryActions, showConnectCatalog,
+    showLibraryActions: () => searchTab() === "Library" && canAddTrack(),
+    canSearchByTrack: () => search.kind() === "track" && Boolean(list.chosen()),
 
     tableLabel: () => t(searchTableLabel(core(), searchTab() ?? "Discovery", view(), {
       pending: search.pending[searchTab() ?? "Discovery"], progress: searchTab() === "Discovery" ? search.progress() || undefined : undefined, reloading: reloading(), count: rows().length,

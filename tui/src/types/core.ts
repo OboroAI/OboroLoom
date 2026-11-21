@@ -93,6 +93,7 @@ export interface MusicCore {
   importSummary?: {added: number; updated: number; removed: number; warnings: string[]}
   providerError?: string
   providerStatus: {id: string; name: string; enabled: boolean; role?: string}[]
+  hasExternalDiscovery: boolean
   sonicPath(from: string, to: string, steps: number, model: DiscoveryModel, signal: AbortSignal): Promise<string[]>
   history: History
   import(source: string, signal?: AbortSignal): Promise<MusicCore>

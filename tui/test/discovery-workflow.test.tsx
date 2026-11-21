@@ -120,18 +120,20 @@ test.skipIf(process.platform === "win32")("Library fragment form submits the sel
   })
 })
 
-test("Russian onboarding connects the demo and opens reference search options", async () => {
+test("language stays in Settings and applies to Discovery and the demo library", async () => {
   await withCleanConfig(async () => {
     const core = await loadMusicCore()
     await using ui = await testRender(() => <App core={core} />, {width:100,height:22,useMouse:true})
-    const frame = await ui.waitForFrame(frame => frame.includes("Русский"))
     const click = async (frame: string, label: string) => {
       const lines = frame.split("\n")
       const row = lines.findIndex(line => line.includes(label))
       expect(row).toBeGreaterThanOrEqual(0)
       await ui.mockMouse.click(lines[row].indexOf(label) + 1, row)
     }
-    await click(frame, "Русский")
+    ui.mockInput.pressKey("6")
+    await click(await ui.waitForFrame(frame => frame.includes("Language · EN")), "Language · EN")
+    await waitForUpdate(ui, "Язык · RU")
+    ui.mockInput.pressKey("1")
     await waitForUpdate(ui, "Поиск треков")
     ui.mockInput.pressKey("6")
     await click(await ui.waitForFrame(frame => frame.includes("Демо-медиатека")), "Демо-медиатека")

@@ -139,6 +139,7 @@ function discoveryPrompt(core: MusicCore) {
   const trackCount = core.library.length
   if (core.discovery.settings.listenBrainz && !trackCount) return 'Try "ambient" or "jazz" with ListenBrainz.'
   if (core.error) return core.error
+  if (core.hasExternalDiscovery) return "Search by title, artist, album or genre."
   if (core.catalog === "missing") return "No catalog yet."
   if (!trackCount) return "No tracks yet."
   return "Search by title, artist, album or genre."

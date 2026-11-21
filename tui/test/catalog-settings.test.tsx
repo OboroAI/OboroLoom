@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { testRender } from "@opentui/solid"
+import { defaultDiscoverySettings } from "../src/constants/discovery"
 import { loadMusicCore } from "../src/core"
+import { saveDiscoverySettings } from "../src/discovery-settings"
 import { App } from "../src/tui"
 import { waitForUpdate, withCleanConfig } from "../test-support/app"
 
@@ -14,6 +16,7 @@ test("first run exposes every tab and can create a local catalog from Library", 
     const discovery = await ui.waitForFrame((frame) => frame.includes('Try "ambient" or "jazz" with ListenBrainz.'))
     expect(discovery).toContain("oboro music")
     expect(discovery).not.toContain("File missing")
+    expect(discovery).not.toContain("Connect catalog")
     expect(discovery.split("\n")[1]).toContain("Discovery  Library  Memory  Model  Providers  Settings")
 
     ui.mockInput.pressKey("3")
@@ -60,6 +63,26 @@ test("first run exposes every tab and can create a local catalog from Library", 
     const reopened = await loadMusicCore()
     expect(reopened.library).toHaveLength(1)
     expect((await reopened.filter("jazz", new AbortController().signal))[0]?.title).toBe("First Recording")
+  })
+})
+
+test("offline Discovery shows a direct catalog action and keeps setup links out of the search area", async () => {
+  await withCleanConfig(async () => {
+    await saveDiscoverySettings({ ...defaultDiscoverySettings, listenBrainz: false })
+    const core = await loadMusicCore()
+    await using ui = await testRender(() => <App core={core} />, { width: 150, height: 24, useMouse: true })
+    const frame = await ui.waitForFrame(frame => frame.includes("Connect catalog"))
+    const body = frame.split("\n").slice(3, -2).join("\n")
+    expect(body).toMatch(/Search tracks +Search ↵ +o Options/)
+    expect(body).not.toMatch(/Русский|Language|Settings|Providers|Track details/)
+    expect(body).toContain("No catalog yet.")
+
+    ui.resize(22, 8)
+    const narrow = await ui.waitForFrame(frame => frame.includes("Connect catalog") && !frame.includes("Search tracks"))
+    const rows = narrow.split("\n")
+    const row = rows.findIndex(line => line.includes("Connect catalog"))
+    await ui.mockMouse.click(rows[row].indexOf("Connect catalog"), row)
+    await ui.waitForFrame(frame => frame.includes("JSON path"))
   })
 })
 

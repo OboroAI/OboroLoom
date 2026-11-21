@@ -110,7 +110,7 @@ export async function createDiscovery(tracks: LocalTracks, hasAudio: boolean, se
   }
 
   return {
-    providerError, providerStatus: status, sonicPath, search, index, history, filter, queue, play,
+    providerError, providerStatus: status, hasExternalDiscovery, sonicPath, search, index, history, filter, queue, play,
     checkProvider: (id: string, signal: AbortSignal) => suite.check(id, { signal }),
     enrich: (track: Track, signal: AbortSignal) => suite.enrich(track, { signal }),
     close: async () => { await Promise.all([...analyzers.values()].map(analyzer => analyzer.close())) },

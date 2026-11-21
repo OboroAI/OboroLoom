@@ -12,7 +12,7 @@ export function TrackRow(props: TrackRowProps) {
     <Line width={2} color={colors.accent}>{props.active ? "▎" : " "}</Line>
 
     <Line grow color={props.active ? colors.accent : colors.text}>{singleLine(props.track.title)}</Line>
-    <Line grow color={colors.muted}>{singleLine(props.track.artist)}</Line>
+    <Show when={props.showArtist}><Line grow color={colors.muted}>{singleLine(props.track.artist)}</Line></Show>
 
     <Show when={props.showDuration}><Line width={6} color={colors.muted}>{duration(props.track.duration)}</Line></Show>
   </box>

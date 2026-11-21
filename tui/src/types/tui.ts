@@ -84,6 +84,7 @@ export interface TrackDisplay {
 export interface TrackRowProps {
   track: Track
   active: boolean
+  showArtist: boolean
   showDuration: boolean
   select: () => void
 }

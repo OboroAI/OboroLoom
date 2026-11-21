@@ -21,9 +21,15 @@ export const layout = {
 
   trackDetailsWidth: 92,
   trackDetailsHeight: 13,
+  trackSidebarWidth: 29,
+  trackArtistWidth: 32,
   trackDurationWidth: 53,
 
+  searchBarWidth: 94,
   searchLabelWidth: 40,
+  searchOptionsWidth: 36,
+  discoveryActionsWidth: 30,
+  libraryActionsWidth: 50,
   reloadLabelWidth: 34,
   providerColumnsWidth: 82,
   providerContentWidth: 94,
@@ -33,6 +39,7 @@ export const layout = {
   compactFooterWidth: 26,
 
   searchMarginHeight: 13,
+  searchResultsMarginHeight: 18,
   infoPaddingHeight: 11,
 }
 

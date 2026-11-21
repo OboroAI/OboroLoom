@@ -21,15 +21,21 @@ export function useTuiLayout() {
   return {
     fits: () => width() >= layout.minWidth && height() >= layout.minHeight,
     showDetails: () => width() >= layout.trackDetailsWidth && height() >= layout.trackDetailsHeight,
+    showArtist: () => width() >= layout.trackArtistWidth,
     showDuration: () => width() >= layout.trackDurationWidth,
 
     compactTabs: () => width() < layout.compactTabsWidth || (height() < layout.compactTabsHeight && !fullTabs()),
     tabGroups: () => fullTabs() ? fullTabGroups : splitTabGroups,
 
     searchMargin: () => height() >= layout.searchMarginHeight ? 1 : 0,
+    searchResultsMargin: () => height() >= layout.searchResultsMarginHeight ? 1 : 0,
     infoPadding: () => height() >= layout.infoPaddingHeight ? 1 : 0,
 
     searchLabel: () => width() >= layout.searchLabelWidth ? "Search ↵" : "↵",
+    compactSearch: () => width() < layout.searchOptionsWidth,
+    optionsLabel: () => width() >= layout.searchOptionsWidth ? "o Options" : "o",
+    discoveryActionLabel: (label: string) => width() >= layout.discoveryActionsWidth ? label : label[0],
+    libraryActionLabel: (label: string) => width() >= layout.libraryActionsWidth ? label : label[0],
     reloadLabel: () => width() >= layout.reloadLabelWidth ? "r Reload catalog" : "r Reload",
     providerColumns: () => width() >= layout.providerColumnsWidth,
     providerTestLabel: () => width() >= layout.providerActionLabelWidth ? "Test connection" : "Test",
