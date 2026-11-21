@@ -1,4 +1,5 @@
 import { isAudioBytes, validateFragment } from './audio.mjs'
+import { CANONICAL_CANDIDATES } from './constants/catalog.mjs'
 import { SEARCH_DEPTHS, WORKER_MODELS } from './constants/search.mjs'
 import { rankRecordings } from './ranking.mjs'
 import { checkAnalyzer, embedQuery, soundProfile } from './search/analysis.mjs'
@@ -96,6 +97,7 @@ export function createSearch({
 
     const warnings = [...(found.warnings || [])]
     const { candidates, vectors, stats } = await collectCandidates(found.tracks, {
+      canonical: found[CANONICAL_CANDIDATES],
       budget, reference, excludeIdentities: exclusions, preferences, query, analyzer, getCandidateAudio, model, signal,
     })
     signal?.throwIfAborted()

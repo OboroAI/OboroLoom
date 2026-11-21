@@ -87,6 +87,61 @@ test('only the requested recording and legacy exclusions are removed before the 
   assert.deepEqual(result.tracks.map(track => track.id), ['local-hit', 'variant'])
 })
 
+test('applying an exclusion to the canonical recording removes aliases from both providers', async () => {
+  const local = localTrack('shared', { recordingMbid })
+  const alias = onlineTrack(recordingMbid, { recordingMbid, artist: 'Other credit' })
+  const providers = combineProviders({
+    local: {
+      search({ excludeIdentities }) {
+        const tracks = [local, localTrack('local-hit')].filter(track => !excludeIdentities.has(identity(track)))
+
+        return { tracks, providers: [localStatus] }
+      },
+    },
+    online: provider([alias, onlineTrack('online-hit')], onlineStatus),
+  })
+
+  const result = await providers.search({ limit: 2, excludeIdentities: new Set([identity(local)]) })
+
+  assert.deepEqual(result.tracks.map(track => track.id), ['local-hit', 'online-hit'])
+})
+
+test('an untagged local track stays separate when two online editions match its metadata', async () => {
+  const artist = 'Shared Artist'
+  const title = 'Shared Title'
+  const [first, second] = [recordingMbid, '4dd528e3-f2ad-4c88-8cba-ae01f4335422']
+  const local = provider([localTrack('local', { artist, title, duration: 180, hasAudio: true })], localStatus)
+  const online = provider([first, second].map(mbid => onlineTrack(mbid, {
+    artist, title, duration: 180, recordingMbid: mbid,
+  })), onlineStatus)
+
+  const result = await combineProviders({ local, online }).search()
+
+  assert.deepEqual(result.tracks.map(track => track.id), ['local', first, second])
+  assert.deepEqual(result.tracks[0].candidateSources, ['local'])
+  assert.equal(result.tracks[0].recordingMbid, undefined)
+})
+
+test('an online match outside the local search keeps its position and gains the local file', async () => {
+  const first = localTrack('local-first')
+  const second = localTrack('local-second')
+  const isrc = 'GBAYE0601498'
+  const additional = localTrack('local-audio', { isrc, hasAudio: true })
+  const alias = localTrack('local-alias', { isrc, recordingMbid })
+  const local = {
+    ...provider([first, second], localStatus),
+    findRecordings: track => track.recordingMbid === recordingMbid ? [additional, alias] : [],
+  }
+  const online = provider([onlineTrack('online-first'), onlineTrack(recordingMbid, { recordingMbid })], onlineStatus)
+
+  const result = await combineProviders({ local, online }).search({ limit: 4 })
+
+  assert.deepEqual(result.tracks.map(track => track.id), ['local-first', 'online-first', 'local-second', 'local-audio'])
+  assert.deepEqual(result.tracks[3].candidateSources, ['local', 'listenbrainz-tag:ambient'])
+  assert.deepEqual(result.tracks[3].catalogRanks, { 'listenbrainz-tag:ambient': 2 })
+  assert.equal(result.tracks[3].hasAudio, true)
+})
+
 test('distinct recordings with colliding catalog IDs keep a unique result and the local ID', async () => {
   const providers = combineProviders({
     local: provider([localTrack(recordingMbid, { artist: 'Local Artist', hasAudio: true })], localStatus),

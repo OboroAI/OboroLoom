@@ -58,7 +58,7 @@ test("ListenBrainz starts enabled and can be verified, searched and disabled bef
       expect(results.results.map(({ title }) => title).sort()).toEqual(["Distant Signal", "Local Drone"])
 
       const merged = await connected.addTrack({
-        title: "Distant Signal", artist: "Synth Lab feat. Aster", genre: "ambient", recordingMbid: recording,
+        title: "Distant Signal", artist: "Synth Lab feat. Aster", recordingMbid: recording,
       })
       const combined = await merged.search({ text: "ambient" })
       expect(combined.results).toHaveLength(2)

@@ -23,6 +23,41 @@ test('the local catalog can search metadata with networking disabled and no anal
   assert.equal(fetch.mock.callCount(), 0)
 })
 
+test('online results keep the playable local ID through aliases outside the text matches', async () => {
+  const recordingMbid = '8f3471b5-7e6a-48da-86a9-c1c07a0f47ae'
+  const isrc = 'GBABC2000001'
+  const tracks = createLocalTracks([
+    { id: 'download', artist: 'Local Credit', title: 'Echo', isrc, file: 'echo.wav' },
+    { id: 'tagged', artist: 'Archive Credit', title: 'Echo', isrc, recordingMbid },
+  ])
+  const online = { search: () => ({ tracks: [{
+    id: recordingMbid, artist: 'Online Credit', title: 'Echo', recordingMbid,
+    url: `https://musicbrainz.org/recording/${recordingMbid}`,
+  }] }) }
+
+  assert.deepEqual(tracks.search({ query: 'ambient' }).tracks, [])
+  const search = createSearch({ tracks, providers: combineProviders({ local: tracks, online }) })
+  const { results } = await search({ text: 'ambient' })
+
+  assert.deepEqual(results.map(({ id, artist }) => [id, artist]), [['download', 'Local Credit']])
+  assert.equal(results[0].recordingMbid, recordingMbid)
+  assert.equal(results[0].catalogRanks.local, undefined)
+})
+
+test('an unreturned local version prevents an ambiguous online match', async () => {
+  const recordingMbid = '8f3471b5-7e6a-48da-86a9-c1c07a0f47ae'
+  const tracks = createLocalTracks([
+    { id: 'studio', artist: 'Artist', title: 'Echo', genre: 'ambient', duration: 150 },
+    { id: 'live', artist: 'Artist', title: 'Echo', duration: 215 },
+  ])
+  const online = { search: () => ({ tracks: [{ id: recordingMbid, artist: 'Artist', title: 'Echo', recordingMbid }] }) }
+  const search = createSearch({ tracks, providers: combineProviders({ local: tracks, online }) })
+
+  const { results } = await search({ text: 'ambient' })
+
+  assert.deepEqual(results.map(({ id }) => id), ['studio', recordingMbid])
+})
+
 test('analysis reads files relative to the collection and passes validated candidates to the ranker', async t => {
   const root = await mkdtemp(join(tmpdir(), 'oboro 音楽 '))
   t.after(() => rm(root, { recursive: true, force: true }))

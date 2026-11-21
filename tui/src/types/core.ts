@@ -38,6 +38,7 @@ export type Search = (input: { text: string; signal?: AbortSignal; model?: Acous
 
 export interface LocalTracks extends CandidateProvider {
   search(input: CandidateRequest): CandidateResponse
+  findRecordings(track: Track, options: { signal?: AbortSignal }): Track[]
   readAudio(track: Track, options: { signal?: AbortSignal }): Promise<Buffer | null>
 }
 

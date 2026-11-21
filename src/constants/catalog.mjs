@@ -1,4 +1,5 @@
 export const CATALOG_LIMIT = 48
+export const CANONICAL_CANDIDATES = Symbol('canonical candidates')
 export const LOCAL_TRACKS_STATUS = Object.freeze({ id: 'local', name: 'Local tracks', enabled: true })
 
 export const LISTENBRAINZ_ORIGIN = 'https://api.listenbrainz.org'

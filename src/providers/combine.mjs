@@ -9,10 +9,9 @@ import {
   SHARED_RECORDING_FIELDS,
   SHARED_RECORDING_LIST_FIELDS,
 } from '../constants/candidate-pool.mjs'
-import { CATALOG_LIMIT, LOCAL_TRACKS_STATUS } from '../constants/catalog.mjs'
+import { CANONICAL_CANDIDATES, CATALOG_LIMIT, LOCAL_TRACKS_STATUS } from '../constants/catalog.mjs'
 import { normalizedName } from '../text.mjs'
-import { createCandidateExclusion } from './exclusions.mjs'
-import { createRecordingIndex } from './recording-identity.mjs'
+import { groupCandidates } from './exclusions.mjs'
 
 function trackWithRank(track, source, rank) {
   const local = source === LOCAL_TRACKS_STATUS.id
@@ -20,7 +19,7 @@ function trackWithRank(track, source, rank) {
   if (local || !sources.length) sources.unshift(source)
 
   const catalogRanks = { ...track.catalogRanks }
-  if (local || !Object.keys(catalogRanks).length) catalogRanks[source] = rank
+  if (rank !== undefined && (local || !Object.keys(catalogRanks).length)) catalogRanks[source] = rank
 
   return { ...track, hasAudio: local && Boolean(track.hasAudio), candidateSources: sources, catalogRanks }
 }
@@ -46,24 +45,49 @@ function mergeTrack(first, second) {
   return track
 }
 
-function registerCandidates(result, source, index, excluded) {
-  const entries = []
+function rankedTracks(tracks, source) {
+  const ranked = []
 
-  for (const [position, track] of result.tracks.entries()) {
+  for (const [position, track] of tracks.entries()) {
     if (!track?.id || !track.artist || !track.title) continue
 
-    const candidate = trackWithRank(track, source, position + 1)
-    const duplicate = index.find(candidate)
-    const entry = duplicate ?? { track: candidate, excluded: false }
-
-    if (duplicate) entry.track = mergeTrack(entry.track, candidate)
-    entry.excluded ||= excluded(candidate)
-
-    index.add(candidate, entry)
-    entries.push(entry)
+    ranked.push(trackWithRank(track, source, position + 1))
   }
 
-  return entries
+  return ranked
+}
+
+async function findAdditionalLocalTracks(local, localTracks, onlineTracks, signal) {
+  if (!local.findRecordings) return []
+
+  const ids = new Set(localTracks.map(track => track.id))
+  const additional = []
+
+  for (const candidate of onlineTracks) {
+    signal?.throwIfAborted()
+    const matches = await local.findRecordings(candidate, { signal })
+
+    for (const track of matches) {
+      if (ids.has(track.id)) continue
+
+      ids.add(track.id)
+      additional.push(trackWithRank(track, LOCAL_TRACKS_STATUS.id))
+    }
+  }
+
+  return additional
+}
+
+function canonicalTracks(groups) {
+  const byTrack = new Map()
+
+  for (const group of groups) {
+    const canonical = group.reduce(mergeTrack)
+
+    for (const track of group) byTrack.set(track, canonical)
+  }
+
+  return byTrack
 }
 
 function interleave(groups) {
@@ -74,14 +98,14 @@ function interleave(groups) {
     const previousSize = ordered.size
 
     for (const group of remaining) {
-      for (const entry of group) {
-        if (entry.excluded || ordered.has(entry)) continue
-        ordered.add(entry)
+      for (const track of group) {
+        if (ordered.has(track)) continue
+        ordered.add(track)
         break
       }
     }
 
-    if (ordered.size === previousSize) return [...ordered].map(entry => entry.track)
+    if (ordered.size === previousSize) return [...ordered]
   }
 }
 
@@ -154,27 +178,32 @@ export function combineProviders({ local, online }) {
       input.signal?.throwIfAborted()
 
       const limit = Math.max(0, Math.floor(input.limit ?? CATALOG_LIMIT))
-      const options = { ...input, limit: limit * CANDIDATE_OVERFETCH_FACTOR }
+      const options = {
+        ...input, limit: limit * CANDIDATE_OVERFETCH_FACTOR, reference: null, excludeIdentities: new Set(),
+      }
       const [fromLocal, fromOnline] = await Promise.all([local.search(options), searchOnline(online, options)])
       input.signal?.throwIfAborted()
 
-      const excluded = createCandidateExclusion({
+      const onlineSource = fromOnline.providers?.[0]?.id ?? ONLINE_SOURCE
+      const localTracks = rankedTracks(fromLocal.tracks, LOCAL_TRACKS_STATUS.id)
+      const onlineTracks = rankedTracks(fromOnline.tracks, onlineSource)
+      const additionalLocal = await findAdditionalLocalTracks(local, localTracks, onlineTracks, input.signal)
+      input.signal?.throwIfAborted()
+
+      const canonical = canonicalTracks(groupCandidates([...localTracks, ...additionalLocal, ...onlineTracks], {
         reference: input.reference ?? input.seed,
         excludeIdentities: input.excludeIdentities,
-      })
-      const localSource = LOCAL_TRACKS_STATUS.id
-      const onlineSource = fromOnline.providers?.[0]?.id ?? ONLINE_SOURCE
-      const index = createRecordingIndex()
-      const groups = [
-        registerCandidates(fromLocal, localSource, index, excluded),
-        registerCandidates(fromOnline, onlineSource, index, excluded),
-      ]
+      }))
+      // Local matches outside the search results keep their online candidate's position.
+      const groups = [localTracks, onlineTracks].map(group => group.map(track => canonical.get(track)).filter(Boolean))
 
       const audioLimit = input.acoustic ? Math.min(input.analysisLimit ?? limit, limit) : 0
       const selected = chooseCandidates(interleave(groups), limit, audioLimit)
-      const tracks = scoreSelected(selected, fromLocal.tracks.map(track => track?.id), onlineSource)
+      const localIds = [...localTracks, ...additionalLocal].map(track => track.id)
+      const tracks = scoreSelected(selected, localIds, onlineSource)
 
       return {
+        [CANONICAL_CANDIDATES]: true,
         tracks,
         providers: [...(fromLocal.providers ?? []), ...(fromOnline.providers ?? [])],
         warnings: [...new Set([...(fromLocal.warnings ?? []), ...(fromOnline.warnings ?? [])])],

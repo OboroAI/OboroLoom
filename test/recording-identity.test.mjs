@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createRecordingIndex } from '../src/providers/recording-identity.mjs'
+import { createRecordingIndex, groupRecordings } from '../src/providers/recording-identity.mjs'
 
 const recordingMbid = '11111111-1111-4111-8111-11111111111a'
 const otherMbid = '22222222-2222-4222-8222-22222222222b'
@@ -67,6 +67,44 @@ test('ambiguous title and artist require a stronger identifier or a compatible d
 
   const unknownVersion = { ...local, id: 'online', duration: undefined }
   assert.equal(index.find(unknownVersion), undefined)
+  assert.deepEqual(index.findAll(unknownVersion), [first, second])
   assert.equal(index.find({ ...unknownVersion, duration: 283 }), second)
   assert.equal(index.find({ ...unknownVersion, recordingMbid }), first)
+  assert.equal(index.find({ ...unknownVersion, duration: 283 }, { metadata: false }), undefined)
+  assert.deepEqual(index.findAll(unknownVersion, { metadata: false }), [])
+  assert.equal(index.find({ ...unknownVersion, recordingMbid }, { metadata: false }), first)
+})
+
+test('batch matching keeps legacy rows separate when catalog credits match two known recordings', () => {
+  const first = { ...local, id: 'first', provider: 'listenbrainz', recordingMbid }
+  const other = { ...local, id: 'other', provider: 'listenbrainz', recordingMbid: otherMbid }
+
+  for (const tracks of [[local, first, other], [other, local, first], [first, other, local]]) {
+    assert.deepEqual(groupRecordings(tracks), tracks.map(track => [track]))
+  }
+
+  const differentDuration = { ...other, duration: local.duration + 15 }
+  assert.deepEqual(groupRecordings([local, differentDuration, first]), [[local, first], [differentDuration]])
+})
+
+test('batch matching joins an MBID and an ISRC through a row carrying both', () => {
+  const isrc = 'GBBTF9900001'
+  const byMbid = { ...local, id: 'by-mbid', recordingMbid }
+  const byIsrc = { ...local, id: 'by-isrc', artist: 'Alternative credit', isrc }
+  const bridge = { ...local, id: 'bridge', artist: 'Another credit', recordingMbid, isrcs: [isrc] }
+  const other = { ...local, id: 'different', recordingMbid: otherMbid }
+
+  const groups = groupRecordings([byIsrc, other, byMbid, bridge])
+  assert.deepEqual(groups, [[byIsrc, byMbid, bridge], [other]])
+  assert.equal(groups[0][0], byIsrc)
+  assert.deepEqual(groupRecordings([other, bridge, byMbid, byIsrc]), [[other], [bridge, byMbid, byIsrc]])
+})
+
+test('a shared ISRC cannot join records with conflicting recording MBIDs', () => {
+  const isrc = 'GBBTF9900001'
+  const first = { ...local, id: 'first', recordingMbid, isrc }
+  const other = { ...local, id: 'other', recordingMbid: otherMbid, isrc }
+  const ambiguous = { ...local, isrc }
+
+  assert.deepEqual(groupRecordings([first, ambiguous, other]), [[first], [ambiguous], [other]])
 })

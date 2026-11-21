@@ -11,6 +11,22 @@ const embedding = (model, extra = {}) => ({
 })
 const sha = audio => createHash('sha256').update(audio).digest('hex')
 
+test('the standalone ListenBrainz adapter excludes a seed using unambiguous metadata', async () => {
+  const seed = { artist: 'Aster', title: 'Night Tide', duration: 180 }
+  const listenbrainz = {
+    status: () => ({ id: 'listenbrainz' }),
+    search: async () => ({ warnings: [], tracks: [{
+      ...seed,
+      recordingMbid: '00000000-0000-0000-0000-000000000001',
+      catalogRanks: { 'listenbrainz-tag:ambient': 1 },
+    }] }),
+  }
+
+  const { tracks } = await createDiscoveryProviders({ listenbrainz }).search({ seed, query: 'ambient' })
+
+  assert.deepEqual(tracks, [])
+})
+
 test('retrieval and acoustic ranking work without a media server or saved user state', async () => {
   const validAudio = Buffer.from('synthetic-audio-fixture')
   const invalidAudio = Buffer.from('another-synthetic-fixture')
@@ -105,6 +121,21 @@ test('a reference excludes the same recording across credits and keeps a distinc
 
   assert.deepEqual(results.map(track => track.id), ['other-version'])
   assert.equal(stats.candidateCount, 1)
+})
+
+test('an ambiguous reference does not exclude several identified versions of the same title', async () => {
+  const reference = { id: 'reference', artist: 'Artist', title: 'Track' }
+  const studio = {
+    ...reference, id: 'studio', recordingMbid: '00000000-0000-0000-0000-000000000001', duration: 150,
+  }
+  const live = {
+    ...reference, id: 'live', recordingMbid: '00000000-0000-0000-0000-000000000002', duration: 215,
+  }
+  const search = createSearch({ providers: { search: () => ({ tracks: [studio, reference, live] }) } })
+
+  const { results } = await search({ reference })
+
+  assert.deepEqual(results.map(track => track.id), ['studio', 'live'])
 })
 
 test('canceling candidate analysis propagates the abort reason before ranking', async () => {

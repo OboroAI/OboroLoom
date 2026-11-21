@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { MAX_AUDIO_BYTES } from "./constants/audio.mjs";
 import { CATALOG_LIMIT, LOCAL_TRACKS_STATUS } from "./constants/catalog.mjs";
 import { createCandidateExclusion } from "./providers/exclusions.mjs";
+import { createRecordingIndex, groupRecordings } from "./providers/recording-identity.mjs";
 import { foldText } from "./text.mjs";
 
 const words = (value) =>
@@ -71,8 +72,28 @@ async function readTrackFile(path, signal) {
   }
 }
 
+function localCandidate(record) {
+  return {
+    ...record.track,
+    candidateSources: [LOCAL_TRACKS_STATUS.id],
+    hasAudio: record.file !== undefined,
+  };
+}
+
+function indexRecordings(records) {
+  const candidates = Array.from(records.values(), localCandidate);
+  const index = createRecordingIndex();
+
+  for (const group of groupRecordings(candidates)) {
+    for (const track of group) index.add(track, group);
+  }
+
+  return index;
+}
+
 export function createLocalTracks(entries, { root = process.cwd() } = {}) {
   const records = new Map();
+  let recordings;
 
   for (const { file, ...track } of entries) {
     const requiredFields = [track.id, track.title, track.artist];
@@ -109,6 +130,13 @@ export function createLocalTracks(entries, { root = process.cwd() } = {}) {
       signal?.throwIfAborted();
 
       return records.get(id)?.track;
+    },
+
+    findRecordings(track, { signal } = {}) {
+      signal?.throwIfAborted();
+      recordings ??= indexRecordings(records);
+
+      return recordings.findAll(track).flat();
     },
 
     async readAudio(track, { signal } = {}) {
@@ -155,12 +183,7 @@ export function createLocalTracks(entries, { root = process.cwd() } = {}) {
           continue;
         }
 
-        tracks.push({
-          ...record.track,
-          candidateSources: ["local"],
-          catalogScore,
-          hasAudio: record.file !== undefined,
-        });
+        tracks.push({ ...localCandidate(record), catalogScore });
       }
 
       tracks.sort((left, right) => {

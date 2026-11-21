@@ -1,5 +1,4 @@
-import { createCandidateExclusion } from '../providers/exclusions.mjs'
-import { createRecordingIndex } from '../providers/recording-identity.mjs'
+import { groupCandidates } from '../providers/exclusions.mjs'
 import { cosine, matchesInstrumentalFilter, windowSimilarity } from '../ranking.mjs'
 import { embedAudio, embeddingVersion } from './analysis.mjs'
 
@@ -37,26 +36,19 @@ async function analyzeCandidate(track, { analyzer, getCandidateAudio, query, mod
   }
 }
 
-function selectCandidates(tracks, { limit, reference, excludeIdentities, signal }) {
-  const isExcluded = createCandidateExclusion({ reference, excludeIdentities })
-  const recordings = createRecordingIndex()
+function selectCandidates(tracks, { limit, canonical, reference, excludeIdentities, signal }) {
+  const valid = tracks.filter(track => typeof track?.id === 'string' && track.id && track.artist && track.title)
+  // The composed pool already accounted for variants that may have fallen outside the limit.
+  const candidates = canonical ? valid : groupCandidates(valid, { reference, excludeIdentities }).map(group => group[0])
+
   const ids = new Set()
   const selected = []
 
-  for (const track of tracks) {
+  for (const track of candidates) {
     signal?.throwIfAborted()
     if (selected.length >= limit) break
 
-    if (!track || typeof track.id !== 'string' || !track.id || !track.artist || !track.title) continue
-    if (ids.has(track.id) || isExcluded(track)) continue
-
-    const duplicate = recordings.find(track)
-    if (duplicate) {
-      recordings.add(track, duplicate)
-      continue
-    }
-
-    recordings.add(track)
+    if (ids.has(track.id)) continue
     ids.add(track.id)
     selected.push(track)
   }
@@ -64,9 +56,9 @@ function selectCandidates(tracks, { limit, reference, excludeIdentities, signal 
   return selected
 }
 
-export async function collectCandidates(tracks, { budget, reference, excludeIdentities, preferences, ...analysis }) {
+export async function collectCandidates(tracks, { canonical, budget, reference, excludeIdentities, preferences, ...analysis }) {
   const { query, getCandidateAudio, signal } = analysis
-  const selected = selectCandidates(tracks, { limit: budget.candidates, reference, excludeIdentities, signal })
+  const selected = selectCandidates(tracks, { limit: budget.candidates, canonical, reference, excludeIdentities, signal })
 
   const stats = { candidateCount: selected.length, analyzedCount: 0, failedCount: 0, budget: { ...budget } }
   const candidates = []
