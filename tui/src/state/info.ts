@@ -4,13 +4,16 @@ import { catalogSourceLabels } from "../constants/tui"
 import { countLabel, matchCount, singleLine } from "../format"
 import type { Accessor } from "solid-js"
 import type { MusicCore } from "../types/core"
-import type { DiscoveryRun, SearchHistoryEntry } from "../types/tui"
+import { describeRequest } from "../search-input"
+import type { HistoryEntry } from "../types/search"
+import type { DiscoveryRun } from "../types/tui"
 
 export function createInfoState(core: Accessor<MusicCore>, reloading: Accessor<boolean>,
-  history: Accessor<SearchHistoryEntry[]>, lastDiscovery: Accessor<DiscoveryRun | undefined>) {
-  const historyRows = createMemo(() => history().map(({ query, count }) => ({
-    query: singleLine(query),
-    count: matchCount(count),
+  history: Accessor<HistoryEntry[]>, lastDiscovery: Accessor<DiscoveryRun | undefined>) {
+  const historyRows = createMemo(() => history().map(entry => ({
+    id: entry.id, request: entry.request,
+    query: singleLine(describeRequest(entry.request)),
+    count: matchCount(entry.results.length),
   })))
 
   const lastRun = createMemo(() => {
@@ -21,6 +24,7 @@ export function createInfoState(core: Accessor<MusicCore>, reloading: Accessor<b
 
     return {
       query: singleLine(query),
+      normalizedText: run.normalizedText ? singleLine(run.normalizedText) : undefined,
       model: modelChoices.find(({ id }) => id === run.model)?.label ?? "Catalog metadata",
       candidates: countLabel(stats.candidateCount, "candidate"),
       analyzed: stats.analyzedCount,

@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**/*.mjs", "**/*.ts", "**/*.tsx"]
+    "includes": ["**/*.mjs", "**/*.ts", "**/*.tsx", "web/public/**/*.js", "web/public/**/*.css"]
   },
   "formatter": {
     "indentStyle": "space",

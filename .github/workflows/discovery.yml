@@ -1,0 +1,67 @@
+name: Discovery installation
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  clean-profile:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.2
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: bun install --frozen-lockfile
+        working-directory: tui
+      - run: node scripts/smoke-install.mjs
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - if: runner.os == 'macOS'
+        run: command -v ffmpeg || brew install ffmpeg
+      - if: runner.os == 'Windows'
+        run: if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
+      - run: node scripts/smoke-install.mjs --audio
+      - run: npm run lint
+      - run: bun run typecheck
+        working-directory: tui
+      - run: node --test
+        env:
+          OBORO_PYTHON: python
+      - name: Check Discovery and playback in Chromium
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          chrome_path="$(command -v google-chrome || command -v chromium)"
+          OBORO_CHROME="$chrome_path" node --test test/discovery-browser.test.mjs test/devices-browser.test.mjs
+      - if: runner.os != 'Windows'
+        run: bun test
+        working-directory: tui
+      - if: runner.os == 'Windows'
+        run: bun test test/tui.test.tsx
+        working-directory: tui
+      - if: runner.os != 'macOS'
+        run: python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -r worker/requirements.txt
+      - run: python -B -m unittest discover -s worker
+      - run: python scripts/release.py dist
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: oboro-music-source
+          path: dist/*.tar.gz
+  container:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --target web -t oboro-music:web .
+      - run: docker run --rm oboro-music:web node -e "require('node:sqlite'); require('ws')"

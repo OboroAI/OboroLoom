@@ -58,7 +58,7 @@ test("keyboard search uses Music Core and keeps typed shortcuts in the input", a
   })
 })
 
-test("switching tabs cancels an in-flight search and ignores its late result", async () => {
+test("switching tabs keeps the running search and shows its completed results on return", async () => {
   await withCatalog([secondTrack], async (path) => {
     const core = await loadMusicCore(path)
     const response = await core.search({ text: "quarry" })
@@ -81,16 +81,16 @@ test("switching tabs cancels an in-flight search and ignores its late result", a
 
     ui.mockInput.pressTab()
     await ui.waitForFrame((frame) => frame.includes("Filter library"))
-    expect(signal?.aborted).toBe(true)
+    expect(signal?.aborted).toBe(false)
 
     pending.resolve(response)
 
     ui.mockInput.pressTab({ shift: true })
-    const discovery = await ui.waitForFrame((frame) => frame.includes("Search by title") && frame.includes("quarry"))
-    expect(discovery).not.toContain("Glass Skylight")
+    const discovery = await ui.waitForFrame((frame) => frame.includes("Glass Skylight") && frame.includes("quarry"))
+    expect(discovery).toContain("1 match")
 
     ui.mockInput.pressKey("3")
-    await ui.waitForFrame((frame) => frame.includes("Run a search in Discovery"))
+    await ui.waitForFrame((frame) => frame.includes("Saved searches") && frame.includes("quarry"))
   })
 })
 
@@ -143,7 +143,7 @@ test("information tabs reflect completed Discovery searches and the configured c
     await ui.waitForFrame((frame) => frame.includes("Glass Skylight") && frame.includes("1 match"))
 
     ui.mockInput.pressKey("3")
-    await ui.waitForFrame((frame) => frame.includes("Searches this session") && /quarry +1 match/.test(frame))
+    await ui.waitForFrame((frame) => frame.includes("Saved searches") && /quarry +1 match/.test(frame))
 
     ui.mockInput.pressKey("4")
     await ui.waitForFrame((frame) => frame.includes("Catalog metadata") && frame.includes("Last search · quarry")

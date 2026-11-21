@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const cache = process.env.OBORO_MODEL_CACHE
@@ -23,6 +23,8 @@ function respond(request, audio) {
   const result = { model, modelId: model, revision: 'test', embeddingVersion: 'v1', dimension: 2, embedding }
   if (request.operation === 'audio') {
     result.audioSha256 = createHash('sha256').update(audio).digest('hex')
+    const trace = process.env.OBORO_TEST_AUDIO_TRACE
+    if (trace) appendFileSync(trace, result.audioSha256 + '\n')
     result.analysis = {
       sourceDurationSeconds: 1,
       analyzedDurationSeconds: 1,

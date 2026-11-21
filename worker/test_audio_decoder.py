@@ -11,7 +11,14 @@ import wave
 from pathlib import Path
 from unittest.mock import patch
 
-from worker import Config, WorkerError, chunk_starts, decode_audio, decode_audio_segments, segment_plan
+from worker import (
+    Config,
+    WorkerError,
+    chunk_starts,
+    decode_audio,
+    decode_audio_segments,
+    segment_plan,
+)
 
 
 def wav_fixture(seconds=0.5, rate=8000, silent=False, quiet_intro=0, changing=False):
@@ -124,6 +131,7 @@ class AudioDecoderTests(unittest.TestCase):
             timeout = subprocess.TimeoutExpired("ffprobe", 30)
 
             with (
+                patch("oboro_worker.audio_decoder.decoder_available", return_value=True),
                 patch("oboro_worker.audio_decoder.subprocess.run", side_effect=timeout),
                 self.assertRaises(WorkerError) as error,
             ):

@@ -25,7 +25,8 @@ export async function withCleanConfig(run: (directory: string) => Promise<void>)
 
 export async function waitForUpdate(ui: Awaited<ReturnType<typeof testRender>>, text: string) {
   // The renderer can be idle while filesystem, network or worker I/O is pending.
-  for (let attempt = 0; attempt < 100; attempt++) {
+  const deadline = performance.now() + 4000
+  while (performance.now() < deadline) {
     await ui.flush()
     if (ui.captureCharFrame().includes(text)) return
 

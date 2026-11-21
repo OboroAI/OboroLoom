@@ -151,7 +151,7 @@ class WorkerHandler(BaseHTTPRequestHandler):
             self._json_error(408, "request_timeout", "Request body timed out")
         except (BrokenPipeError, ConnectionResetError):
             pass
-        except Exception:
+        except Exception:  # noqa: BLE001 - isolate failures at the HTTP boundary.
             LOG.exception("embedding_request_failed")
             self._json_error(500, "embedding_failed", "Embedding failed; check the worker log")
         finally:
@@ -178,7 +178,7 @@ class WorkerHandler(BaseHTTPRequestHandler):
 
         model = payload["model"]
         if not isinstance(model, str) or model not in TEXT_MODELS:
-            raise WorkerError("invalid_model", "Text model must be clap or music-clap")
+            raise WorkerError("invalid_model", "Select CLAP, Music-CLAP or MuQ for text search")
 
         return self.server.engine.embed_text(payload["text"], model)
 

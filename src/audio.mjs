@@ -20,7 +20,7 @@ export function validateFragment(fragment, duration) {
   if (!fragment || typeof fragment !== 'object' || Array.isArray(fragment) ||
       Object.keys(fragment).some(key => !['startSeconds', 'endSeconds'].includes(key)) ||
       !Number.isFinite(fragment.startSeconds) || !Number.isFinite(fragment.endSeconds) ||
-      fragment.startSeconds < 0 || fragment.endSeconds > FRAGMENT_LIMITS.sourceSeconds ||
+      fragment.startSeconds < 0 || (duration === undefined && fragment.endSeconds > FRAGMENT_LIMITS.sourceSeconds) ||
       fragment.endSeconds - fragment.startSeconds < FRAGMENT_LIMITS.minSeconds - 1e-6 ||
       fragment.endSeconds - fragment.startSeconds > FRAGMENT_LIMITS.maxSeconds + 1e-6)
     throw failure(400, 'Выберите фрагмент длительностью от 1 до 120 секунд.')
@@ -109,7 +109,7 @@ function decodeReferencePcm(bytes, { sampleRate, fragment, signal }) {
   })
 }
 
-function wavHeader(size, sampleRate) {
+export function wavHeader(size, sampleRate) {
   const header = Buffer.alloc(44)
   header.write('RIFF', 0)
   header.writeUInt32LE(36 + size, 4)

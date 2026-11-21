@@ -181,3 +181,51 @@ test('a thrown online failure still yields local candidates, and caller cancella
 
   await assert.rejects(cancelledSearch.search({ signal: controller.signal }), error => error === cancelled)
 })
+
+test('external discovery excludes the entire local recording group before spending the result budget', async () => {
+  const alias = onlineTrack('alias', { recordingMbid })
+  const matches = combineProviders({
+    local: { ...provider([],localStatus), findRecordings: candidate => candidate.recordingMbid === recordingMbid ? [localTrack('mine',{recordingMbid})] : [] },
+    online: provider([alias,onlineTrack('new')],onlineStatus),
+  })
+  const result = await matches.search({hideLibrary:true,limit:1})
+  assert.deepEqual(result.tracks.map(track=>track.id),['new'])
+})
+
+test('hiding the library also removes a server recording and all confirmed provider aliases', async () => {
+  const serverTrack = onlineTrack('navidrome:owner:1', { provider: 'navidrome', candidateSources: ['navidrome-similar'], recordingMbid })
+  const externalAlias = onlineTrack('lastfm:alias', { recordingMbid })
+  const fresh = onlineTrack('independent')
+  const matches = combineProviders({ local: provider([], localStatus), online: provider([externalAlias, serverTrack, fresh], onlineStatus) })
+
+  const hidden = await matches.search({ hideLibrary: true, limit: 1 })
+  assert.deepEqual(hidden.tracks.map(track => track.id), [fresh.id])
+  assert.equal((await matches.search({ limit: 4 })).tracks.length, 2)
+})
+
+test('a licensed external recording supplies missing bytes while a local audio file keeps its own provenance', async () => {
+  const audio = onlineTrack('open-audio:x', { recordingMbid, provider:'open-audio', hasAudio:true, canPreview:true,
+    audioSource:'open-audio',audioSourceId:'open-audio:x',license:'CC BY',licenseUrl:'https://example.org/license',
+    sourceUrl:'https://example.org/credit',attribution:'Artist' })
+  for (const hasAudio of [false,true]) {
+    const matches = combineProviders({
+      local: provider([localTrack('mine',{hasAudio,recordingMbid})],localStatus), online: provider([audio],onlineStatus),
+    })
+    const [result]=(await matches.search({limit:1})).tracks
+    assert.equal(result.id,'mine')
+    assert.equal(result.hasAudio,true)
+    assert.equal(result.audioSource,hasAudio?undefined:'open-audio')
+    assert.equal(result.license,hasAudio?undefined:'CC BY')
+    assert.equal(result.links[0].attribution,'Artist')
+  }
+})
+
+test('a playback-only recording merged with a local catalog entry stays ineligible for model input',async()=>{
+  const remote={...localTrack('open-audio:x'),canPreview:true,hasAudio:false,provider:'open-audio',audioSource:'open-audio',audioSourceId:'open-audio:x',recordingMbid}
+  const shared=combineProviders({local:provider([localTrack('local-catalog',{recordingMbid})],localStatus),online:provider([remote],onlineStatus)})
+  const [track]=(await shared.search({limit:1})).tracks
+  assert.equal(track.id,'local-catalog')
+  assert.equal(track.canPreview,true)
+  assert.equal(track.hasAudio,false)
+  assert.equal(track.audioSourceId,remote.id)
+})

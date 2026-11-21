@@ -1,6 +1,8 @@
 import type { ScrollBoxRenderable } from "@opentui/core"
 import { batch, createEffect, createMemo, createSignal, type Accessor } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
+import { buildRequest } from "../search-input"
+import type { SearchRequest } from "../types/search"
 import { resolveEnteredPath } from "../catalog-files"
 import { setupForms } from "../constants/setup"
 import { connectCatalog } from "../core"
@@ -9,7 +11,8 @@ import { errorMessage } from "../format"
 import type { MusicCore } from "../types/core"
 import type { SetupFormField, SetupFormMode, SetupFormValues } from "../types/tui"
 
-export function createSetupEditor(core: Accessor<MusicCore>, onSaved: (next: MusicCore, mode: SetupFormMode) => void) {
+export function createSetupEditor(core: Accessor<MusicCore>, onSaved: (next: MusicCore, mode: SetupFormMode) => void,
+  onRequest: (input: SearchRequest) => void, onTest: (id: string) => void) {
   const [mode, setMode] = createSignal<SetupFormMode>()
   const [field, focusField] = createSignal<SetupFormField>()
   const [values, setValues] = createStore<SetupFormValues>({})
@@ -27,12 +30,15 @@ export function createSetupEditor(core: Accessor<MusicCore>, onSaved: (next: Mus
     if (current && form()) scrollbox()?.scrollChildIntoView(current)
   })
 
-  function open(next: SetupFormMode) {
+  const [hint, setHint] = createSignal("")
+
+  function open(next: SetupFormMode, initial: SetupFormValues = {}, message = "") {
     const { python, modelCache, device, ffmpeg, ffprobe } = core().discovery.settings
 
     batch(() => {
-      setValues(reconcile(next === "audio" ? { python, modelCache, device, ffmpeg, ffprobe } : {}))
+      setValues(reconcile(next === "audio" ? { python, modelCache, device, ffmpeg, ffprobe } : initial))
       setError(undefined)
+      setHint(message)
       setMode(next)
       focusField(setupForms[next].fields[0].key)
     })
@@ -77,6 +83,20 @@ export function createSetupEditor(core: Accessor<MusicCore>, onSaved: (next: Mus
     switch (current) {
       case "connect":
         return connectCatalog(required("path", "Enter a catalog JSON path."), core().discovery)
+      case "import":
+        return core().import(required("path", "Enter the music folder or JSON path."))
+      case "providers": {
+        const path = value("path")
+        return core().configure({ providerFile: path ? resolveEnteredPath(path) : undefined })
+      }
+      case "providerCheck":
+        { const id = required("provider", "Enter a provider ID."); return () => onTest(id) }
+      case "options": {
+        const fields = Object.fromEntries(Object.entries(values).map(([key, item]) => [key, item?.trim() || undefined]))
+        const track = core().library.find(item => item.id === fields.track)
+        const request = buildRequest(fields.description ?? "", fields, track?.duration)
+        return () => onRequest(request)
+      }
       case "add":
         return addTrack()
       case "audio": {
@@ -105,7 +125,8 @@ export function createSetupEditor(core: Accessor<MusicCore>, onSaved: (next: Mus
 
       batch(() => {
         setMode(undefined)
-        onSaved(next, current)
+        if (typeof next === "function") next()
+        else if (next) onSaved(next, current)
       })
     } catch (cause) {
       setError(errorMessage(cause))
@@ -115,7 +136,7 @@ export function createSetupEditor(core: Accessor<MusicCore>, onSaved: (next: Mus
   }
 
   return {
-    form, values, field, error, busy, open, close, focusField, cycleField, setValue, setScrollbox, submit,
+    hint, form, values, field, error, busy, open, close, focusField, cycleField, setValue, setScrollbox, submit,
     isOpen: () => mode() !== undefined,
     actionLabel: () => busy() ? "Saving…" : form()?.action,
   }

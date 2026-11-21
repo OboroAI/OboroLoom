@@ -7,7 +7,13 @@ import sys
 from contextlib import redirect_stdout
 from typing import BinaryIO
 
-from oboro_worker.constants import LOG, LOG_FORMAT, MAX_AUDIO_BYTES, MAX_JSON_BYTES, WARMUP_TARGETS
+from oboro_worker.constants import (
+    LOG,
+    LOG_FORMAT,
+    MAX_AUDIO_BYTES,
+    MAX_JSON_BYTES,
+    WARMUP_TARGETS,
+)
 from oboro_worker.embedding_engine import EmbeddingEngine
 from oboro_worker.errors import WorkerError
 from oboro_worker.types.config import Config
@@ -34,7 +40,7 @@ def _response(engine: EmbeddingEngine, request: dict, audio: bytes) -> dict:
         return {"result": _run_request(engine, request, audio)}
     except WorkerError as exc:
         return {"error": {"code": exc.code, "message": str(exc), "status": exc.status}}
-    except Exception:
+    except Exception:  # noqa: BLE001 - return a protocol error and keep serving requests.
         LOG.exception("embedding_failed")
 
         return {

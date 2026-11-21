@@ -54,7 +54,9 @@ class LocalTranslator:
         *,
         offline: bool = True,
     ) -> None:
-        self.cache, self.device, self.error_type, self.mark = cache, device, error_type, mark
+        self.cache, self.error_type, self.mark = cache, error_type, mark
+        # Marian beam search on MPS with Torch 2.8 changes short musical phrases into unrelated text.
+        self.device = "cpu" if device == "mps" else device
         self.offline = offline
         self.loaded = None
         self._cache = OrderedDict()

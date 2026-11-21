@@ -10,6 +10,13 @@ import time
 from collections.abc import Iterable
 
 from audio_features import estimate_tempo
+from text_normalization import (
+    LocalTranslator,
+    checked_inputs,
+    clean_text,
+    text_language,
+)
+
 from oboro_worker.audio_decoder import decode_audio_segments, decoder_available
 from oboro_worker.constants import (
     LOG,
@@ -27,9 +34,10 @@ from oboro_worker.constants import (
     TRANSLATOR,
     VOCAL_PROMPTS,
 )
+from oboro_worker.constants.experimental import MERT_MODELS
 from oboro_worker.errors import WorkerError
+from oboro_worker.model_backends import cached_backend, chunk_features, load_backend
 from oboro_worker.types.config import Config
-from text_normalization import LocalTranslator, checked_inputs, clean_text, text_language
 
 
 def normalize(values: Iterable[float]) -> list[float]:
@@ -64,6 +72,11 @@ class EmbeddingEngine:
         self._vocal_prototypes = {}
         self.started = time.monotonic()
 
+    def _enabled(self, name):
+        if name in MERT_MODELS:
+            return self.config.enable_mert
+        return name != "muq" or self.config.enable_muq
+
     def health(self) -> dict:
         """Describe model readiness without loading weights."""
         with self._status_lock:
@@ -71,7 +84,9 @@ class EmbeddingEngine:
                 name: {
                     **spec,
                     **self._status[name],
-                    "enabled": True,
+                    "enabled": self._enabled(name),
+                    "cached": cached_backend(self.config.cache, spec),
+                    "state": self._status[name]["state"] if self._enabled(name) else "disabled",
                     "capabilities": {
                         "audio": True,
                         "text": name in TEXT_MODELS,
@@ -111,7 +126,7 @@ class EmbeddingEngine:
 
     def warmup(self, target: str) -> None:
         """Load the requested model, translator, or all pinned weights."""
-        names = (*MODELS, "translator") if target == "all" else (target,)
+        names = (*[name for name in MODELS if self._enabled(name)], "translator") if target == "all" else (target,)
         for name in names:
             if name == "translator":
                 self._runtime()
@@ -161,6 +176,13 @@ class EmbeddingEngine:
         if name not in MODELS:
             raise WorkerError("invalid_model", "Unknown embedding model")
 
+        if not self._enabled(name):
+            raise WorkerError("model_disabled", f"Enable the optional {name} backend before loading it", 503)
+        if name == "mert-mixed":
+            result = self._load("mert")
+            self._mark(name, "ready")
+            return result
+
         if name in self._models:
             return self._models[name]
 
@@ -168,7 +190,6 @@ class EmbeddingEngine:
         started = time.monotonic()
         try:
             torch = self._runtime()
-            from transformers import ClapModel, ClapProcessor
 
             spec = MODELS[name]
             kwargs = {
@@ -177,8 +198,7 @@ class EmbeddingEngine:
                 "local_files_only": self.config.offline,
             }
 
-            processor = ClapProcessor.from_pretrained(spec["id"], **kwargs)
-            model = ClapModel.from_pretrained(spec["id"], weights_only=True, use_safetensors=False, **kwargs)
+            processor, model = load_backend(name, spec, kwargs)
             model.eval().to(device=self.config.device, dtype=torch.float32)
 
             self._models[name] = (processor, model)
@@ -217,10 +237,13 @@ class EmbeddingEngine:
         }
 
     def _text_vectors(self, texts, name, processor, model):
-        tokenizer = processor.tokenizer
+        tokenizer = processor if name == "muq" else processor.tokenizer
         token_counts = [checked_inputs(tokenizer, text, TEXT_TOKEN_LIMITS[name], WorkerError)[1] for text in texts]
 
         with self._torch.inference_mode():
+            if name == "muq":
+                vectors = self._torch.stack([model(texts=[text])[0] for text in texts]).float().cpu()
+                return vectors, token_counts
             inputs = tokenizer(texts, return_tensors="pt", padding=True, truncation=False)
             inputs = {key: value.to(self.config.device) for key, value in inputs.items()}
             vectors = model.get_text_features(**inputs).float().cpu()
@@ -233,7 +256,10 @@ class EmbeddingEngine:
             raise WorkerError("invalid_text", "Text must contain 1 to 1000 characters")
 
         if name not in TEXT_MODELS:
-            raise WorkerError("invalid_model", "Text model must be clap or music-clap")
+            raise WorkerError("invalid_model", "Select CLAP, Music-CLAP or MuQ for text search")
+
+        if not self._enabled(name):
+            raise WorkerError("model_disabled", f"Enable the optional {name} backend", 503)
 
         if text_language(clean_text(text)) == "unsupported":
             raise WorkerError("unsupported_language", "Only Russian and English descriptions are supported", 422)
@@ -289,6 +315,8 @@ class EmbeddingEngine:
             raise WorkerError("invalid_model", "Unknown audio model")
 
         started = time.monotonic()
+        if not self._enabled(name):
+            raise WorkerError("model_disabled", f"Enable the optional {name} backend", 503)
         # Initialize dependencies before decoding; decoding precedes expensive model loading.
         self._runtime()
         sample_rate = MODELS[name]["sampleRate"]
@@ -296,6 +324,7 @@ class EmbeddingEngine:
 
         processor, model = self._load(name)
         vector, segment_embeddings = self._audio_vectors(
+            name,
             segments,
             analysis["segments"],
             sample_rate,
@@ -320,14 +349,14 @@ class EmbeddingEngine:
             audioSha256=hashlib.sha256(payload).hexdigest(),
         )
 
-    def _audio_vectors(self, segments, spans, sample_rate, processor, model):
+    def _audio_vectors(self, name, segments, spans, sample_rate, processor, model):
         vectors = []
         weights = []
         segment_embeddings = []
 
         with self._torch.inference_mode():
             for audio, span in zip(segments, spans, strict=False):
-                segment_vectors, segment_weights = self._segment_vectors(audio, sample_rate, processor, model)
+                segment_vectors, segment_weights = self._segment_vectors(name, audio, sample_rate, processor, model)
                 if not segment_vectors:
                     continue
 
@@ -341,10 +370,11 @@ class EmbeddingEngine:
 
             return self._weighted_mean(vectors, weights), segment_embeddings
 
-    def _segment_vectors(self, audio, sample_rate, processor, model):
+    def _segment_vectors(self, name, audio, sample_rate, processor, model):
         # Split into balanced chunks so no short trailing fraction is discarded.
         samples = len(audio)
-        chunk_count = math.ceil(samples / (sample_rate * SEGMENT_SECONDS))
+        chunk_seconds = 5 if name in MERT_MODELS else SEGMENT_SECONDS
+        chunk_count = math.ceil(samples / (sample_rate * chunk_seconds))
         vectors, weights = [], []
 
         for index in range(chunk_count):
@@ -354,11 +384,7 @@ class EmbeddingEngine:
             if len(chunk) < sample_rate * MIN_AUDIO_SECONDS:
                 continue
 
-            inputs = processor(audio=chunk, sampling_rate=sample_rate, return_tensors="pt")
-            inputs = {key: value.to(self.config.device) for key, value in inputs.items()}
-            vector = model.get_audio_features(**inputs)[0].float().cpu()
-
-            weight = len(chunk) / sample_rate
+            vector, weight = chunk_features(name, chunk, sample_rate, processor, model, self.config.device, self._torch)
             vectors.append(vector * weight)
             weights.append(weight)
 

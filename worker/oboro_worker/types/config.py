@@ -20,12 +20,16 @@ class Config:
     decode_timeout: int = 30
     threads: int = 4
     offline: bool = True
+    enable_mert: bool = False
+    enable_muq: bool = False
 
     @classmethod
     def from_environment(cls, *, offline: bool = True, **options) -> Self:
         """Load and validate the shared worker environment."""
         config = cls(
             offline=offline,
+            enable_mert=os.environ.get("OBORO_ENABLE_MERT") == "1",
+            enable_muq=os.environ.get("OBORO_ENABLE_MUQ") == "1",
             device=os.environ.get("OBORO_DEVICE", "cpu"),
             cache=Path(os.environ.get("OBORO_MODEL_CACHE", str(cls.cache))).expanduser(),
             ffmpeg=os.environ.get("OBORO_FFMPEG", "ffmpeg"),

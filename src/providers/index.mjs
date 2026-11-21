@@ -13,7 +13,7 @@ export function createDiscoveryProviders({ listenbrainz = createListenBrainz() }
         ...discoveryGenreTerms(profile, query),
       ].filter(Boolean))].slice(0, 2)
 
-      const { tracks, warnings } = await listenbrainz.search({ seed, genres, limit, signal })
+      const { tracks, warnings, resolvedSeed } = await listenbrainz.search({ seed, genres, limit, signal })
       const candidates = tracks.map(track => ({
         ...track,
         id: track.recordingMbid,
@@ -23,12 +23,12 @@ export function createDiscoveryProviders({ listenbrainz = createListenBrainz() }
 
       const excluded = new Set(excludeIdentities)
       const eligible = reference || excluded.size
-        ? new Set(groupCandidates(candidates, { reference, excludeIdentities: excluded }).flat())
+        ? new Set(groupCandidates(candidates, { reference: reference === seed ? resolvedSeed ?? reference : reference, excludeIdentities: excluded }).flat())
         : undefined
 
       return {
         tracks: eligible ? candidates.filter(track => eligible.has(track)) : candidates,
-        warnings,
+        warnings, ...(resolvedSeed && { resolvedSeed }),
         providers: [listenbrainz.status()],
       }
     },

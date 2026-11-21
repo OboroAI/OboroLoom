@@ -1,6 +1,8 @@
+import type { Enrichment } from "./integrations"
+import type { History, LibraryKind, Search, SearchProgress, SearchRequest } from "./search"
 import type {
-  AcousticModel, CandidateProvider, CandidateRequest, CandidateResponse, DiscoveryConfiguration,
-  DiscoverySettings, LocalAnalyzer, ProviderStatus, SearchDepth,
+  CandidateProvider, CandidateRequest, CandidateResponse, DiscoveryConfiguration,
+  DiscoveryModel, DiscoverySettings, LocalAnalyzer, ProviderStatus,
 } from "./discovery"
 
 export interface Track {
@@ -17,6 +19,9 @@ export interface Track {
   provider?: string
   url?: string
   candidateSources?: string[]
+  canPreview?: boolean
+  hasAudio?: boolean
+  count?: number
   catalogRanks?: Record<string, number>
 }
 
@@ -27,6 +32,10 @@ export type CatalogSource = "argument" | "environment" | "settings" | "default"
 export type CatalogState = "ready" | "missing" | "error"
 
 export interface SearchResponse {
+  query?: { text?: string; normalizedText?: string }
+  searchId?: string
+  request?: SearchRequest
+  feedbackVectors?: unknown
   results: Track[]
   model?: string
   stats: { candidateCount: number; analyzedCount: number; failedCount: number }
@@ -34,12 +43,20 @@ export interface SearchResponse {
   providers: ProviderStatus[]
 }
 
-export type Search = (input: { text: string; signal?: AbortSignal; model?: AcousticModel; depth?: SearchDepth }) => Promise<SearchResponse>
+
+
+export interface LocalAudioFile {
+  path: string
+  size: number
+}
 
 export interface LocalTracks extends CandidateProvider {
+  audioFile(id: string, options: { signal?: AbortSignal }): Promise<LocalAudioFile | null>
+  get(id: string, options?: {signal?: AbortSignal}): Track | undefined | Promise<Track | undefined>
+  browse(input: {query: string; kind: LibraryKind; limit: number}): Track[]
   search(input: CandidateRequest): CandidateResponse
   findRecordings(track: Track, options: { signal?: AbortSignal }): Track[]
-  readAudio(track: Track, options: { signal?: AbortSignal }): Promise<Buffer | null>
+  readAudio(track: Track, options: { signal?: AbortSignal; fragment?: SearchRequest["fragment"] }): Promise<Buffer | null>
 }
 
 export interface LoadedCatalog {
@@ -56,6 +73,8 @@ export interface MusicCoreApi {
   createSearch(options: {
     tracks: LocalTracks
     providers: CandidateProvider
+    vectorIndex?: unknown
+    cacheDirectory?: string
     analyzer?: LocalAnalyzer
     getCandidateAudio?: LocalTracks["readAudio"]
   }): Search
@@ -71,8 +90,19 @@ export interface MusicCore {
   hasAudio: boolean
   discovery: DiscoveryConfiguration
 
+  importSummary?: {added: number; updated: number; removed: number; warnings: string[]}
+  providerError?: string
+  providerStatus: {id: string; name: string; enabled: boolean; role?: string}[]
+  sonicPath(from: string, to: string, steps: number, model: DiscoveryModel, signal: AbortSignal): Promise<string[]>
+  history: History
+  import(source: string, signal?: AbortSignal): Promise<MusicCore>
+  index(signal: AbortSignal, onProgress?: (event: SearchProgress) => void, model?: DiscoveryModel): Promise<unknown>
+  checkProvider(id: string, signal: AbortSignal): Promise<string>
+  play(track: Track, signal: AbortSignal): Promise<string>
+  enrich(track: Track, signal: AbortSignal): Promise<Enrichment>
+  queue(reference: string, queued?: string[], limit?: number, signal?: AbortSignal): Promise<{track: Track; source: string; reason: string}[]>
   search: Search
-  filter(query: string, signal: AbortSignal): Promise<Track[]>
+  filter(query: string, signal: AbortSignal, kind?: LibraryKind): Promise<Track[]>
   reload(): Promise<MusicCore>
   addTrack(track: NewTrack): Promise<MusicCore>
   configure(settings: Partial<DiscoverySettings>): Promise<MusicCore>

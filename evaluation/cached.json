@@ -1,0 +1,201 @@
+{
+  "version": 1,
+  "queries": [
+    "catalog",
+    "text",
+    "reference",
+    "fragment"
+  ],
+  "runs": {
+    "cold": {
+      "catalog": [
+        {
+          "id": "low",
+          "artist": "One",
+          "album": "Signals",
+          "matchType": "catalog"
+        }
+      ],
+      "text": [
+        {
+          "id": "low",
+          "artist": "One",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "duet",
+          "artist": "Pair",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "middle",
+          "artist": "Two",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "high",
+          "artist": "Three",
+          "album": "Signals",
+          "matchType": "audio"
+        }
+      ],
+      "reference": [
+        {
+          "id": "high",
+          "artist": "Three",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "low",
+          "artist": "One",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "middle",
+          "artist": "Two",
+          "album": "Signals",
+          "matchType": "audio"
+        }
+      ],
+      "fragment": [
+        {
+          "id": "high",
+          "artist": "Three",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "middle",
+          "artist": "Two",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "low",
+          "artist": "One",
+          "album": "Signals",
+          "matchType": "audio"
+        }
+      ]
+    },
+    "repeat": {
+      "catalog": [
+        {
+          "id": "low",
+          "artist": "One",
+          "album": "Signals",
+          "matchType": "catalog"
+        }
+      ],
+      "text": [
+        {
+          "id": "low",
+          "artist": "One",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "duet",
+          "artist": "Pair",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "middle",
+          "artist": "Two",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "high",
+          "artist": "Three",
+          "album": "Signals",
+          "matchType": "audio"
+        }
+      ],
+      "reference": [
+        {
+          "id": "high",
+          "artist": "Three",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "low",
+          "artist": "One",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "middle",
+          "artist": "Two",
+          "album": "Signals",
+          "matchType": "audio"
+        }
+      ],
+      "fragment": [
+        {
+          "id": "high",
+          "artist": "Three",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "middle",
+          "artist": "Two",
+          "album": "Signals",
+          "matchType": "audio"
+        },
+        {
+          "id": "low",
+          "artist": "One",
+          "album": "Signals",
+          "matchType": "audio"
+        }
+      ]
+    }
+  },
+  "measurements": {
+    "cold": {
+      "catalog": {
+        "elapsedMs": 1.88,
+        "modelCalls": 0
+      },
+      "text": {
+        "elapsedMs": 23.4,
+        "modelCalls": 28
+      },
+      "reference": {
+        "elapsedMs": 3.69,
+        "modelCalls": 0
+      },
+      "fragment": {
+        "elapsedMs": 54,
+        "modelCalls": 1
+      }
+    },
+    "repeat": {
+      "catalog": {
+        "elapsedMs": 0.08,
+        "modelCalls": 0
+      },
+      "text": {
+        "elapsedMs": 1.97,
+        "modelCalls": 1
+      },
+      "reference": {
+        "elapsedMs": 2.26,
+        "modelCalls": 0
+      },
+      "fragment": {
+        "elapsedMs": 29.48,
+        "modelCalls": 0
+      }
+    }
+  }
+}

@@ -1,3 +1,5 @@
+import { recordingId } from '../musicbrainz.mjs'
+import { similarRecordings } from './similar.mjs'
 import { isMusicBrainzId } from './recordings.mjs'
 import { problem, warning } from './response.mjs'
 
@@ -46,6 +48,14 @@ async function artistRadio(request, artistMbid, limit, signal) {
   return { source: 'listenbrainz-artist', rows: interleave(groups).slice(0, limit) }
 }
 
+async function artistRadioByRecording(request, recording, limit, signal) {
+  const metadata = await request('/1/metadata/recording/', { recording_mbids: recording, inc: 'artist' }, signal)
+  const artist = metadata?.[recording]?.artist?.artists?.find(row => isMusicBrainzId(row?.artist_mbid))
+  return artist
+    ? artistRadio(request, artist.artist_mbid, limit, signal)
+    : { source: 'listenbrainz-artist', rows: [] }
+}
+
 async function tagRadio(request, tag, limit, signal) {
   const data = await request('/1/lb-radio/tags', {
     tag, operator: 'OR', count: limit, pop_begin: 0, pop_end: 100,
@@ -86,7 +96,10 @@ export async function loadRadio(request, { seed, tags, limit, signal }) {
     requests.push(pending.then(group => groups.push(group)))
   }
 
+  const recording = recordingId(seed)
+  if (recording) collect(similarRecordings(request, recording, limit, signal))
   if (artistMbid) collect(artistRadio(request, artistMbid, limit, signal))
+  else if (recording) collect(artistRadioByRecording(request, recording, limit, signal))
   for (const tag of tags) collect(tagRadio(request, tag, limit, signal))
 
   const warnings = []
@@ -96,7 +109,7 @@ export async function loadRadio(request, { seed, tags, limit, signal }) {
     warnings.push(warning(result.reason, 'ListenBrainz: не удалось получить часть радиоподбора.'))
   }
 
-  if (!artistMbid && seed?.artist && !tags.length) {
+  if (!recording && !artistMbid && seed?.artist && !tags.length) {
     warnings.push('ListenBrainz: для artist radio нужен MusicBrainz ID исполнителя; подходящих жанров для tag radio нет.')
   }
 

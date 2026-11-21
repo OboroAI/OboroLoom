@@ -1,8 +1,12 @@
-#!/usr/bin/env python3
 """Compatibility imports and entry point for the HTTP embedding worker."""
 
 from audio_features import estimate_tempo
-from oboro_worker.audio_decoder import chunk_starts, decode_audio, decode_audio_segments, segment_plan
+from oboro_worker.audio_decoder import (
+    chunk_starts,
+    decode_audio,
+    decode_audio_segments,
+    segment_plan,
+)
 from oboro_worker.constants import (
     AUDIO_FORMATS,
     LOG,
@@ -21,14 +25,16 @@ from oboro_worker.constants import (
 from oboro_worker.embedding_engine import EmbeddingEngine, normalize
 from oboro_worker.errors import WorkerError
 from oboro_worker.types.config import Config, validate_audio_tmp
-from text_normalization import LocalTranslator, checked_inputs, clean_text, text_language
+from text_normalization import (
+    LocalTranslator,
+    checked_inputs,
+    clean_text,
+    text_language,
+)
 
 __all__ = [
     "AUDIO_FORMATS",
-    "Config",
-    "EmbeddingEngine",
     "LOG",
-    "LocalTranslator",
     "MAX_AUDIO_BYTES",
     "MAX_AUDIO_SECONDS",
     "MAX_JSON_BYTES",
@@ -40,6 +46,9 @@ __all__ = [
     "TEXT_MODELS",
     "TRANSLATOR",
     "VOCAL_PROMPTS",
+    "Config",
+    "EmbeddingEngine",
+    "LocalTranslator",
     "WorkerError",
     "checked_inputs",
     "chunk_starts",

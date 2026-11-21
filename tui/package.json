@@ -1,6 +1,6 @@
 {
   "name": "oboro-music",
-  "version": "0.1.3",
+  "version": "0.2.0-rc.2",
   "private": true,
   "type": "module",
   "bin": { "oboro-music": "./src/cli.ts" },

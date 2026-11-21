@@ -40,6 +40,11 @@ function keysFor(track) {
   return { ids: scopedIds(track), mbid, isrcs: new Set(isrcs), name, duration }
 }
 
+export function recordingExclusionKeys(track) {
+  const { ids, mbid, isrcs } = keysFor(track)
+  return [...ids, ...(mbid ? [`mbid:${mbid}`] : []), ...Array.from(isrcs, code => `isrc:${code}`)]
+}
+
 function compatibleIdentifiers(left, right) {
   if (left.mbid && right.mbid) return left.mbid === right.mbid
   if (left.isrcs.size && right.isrcs.size) return [...left.isrcs].some(code => right.isrcs.has(code))

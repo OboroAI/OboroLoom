@@ -32,7 +32,11 @@ function parseSettings(content: string): DiscoverySettings {
     throw new Error("Invalid provider, model or audio settings.")
   }
 
+  if (saved.language && !["en", "ru"].includes(saved.language)) throw new Error("Unknown language.")
+  if (saved.providerFile !== undefined && typeof saved.providerFile !== "string") throw new Error("Invalid providers file.")
   return {
+    providerFile: saved.providerFile, language: saved.language,
+    hideSeen: saved.hideSeen === true, hideKnown: saved.hideKnown === true, hideLibrary: saved.hideLibrary === true,
     listenBrainz, depth, model,
     device: audioDevice(device),
     python: saved.python, modelCache: saved.modelCache,

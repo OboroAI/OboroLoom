@@ -4,6 +4,8 @@ import logging
 import re
 from pathlib import Path
 
+from oboro_worker.constants.experimental import OPTIONAL_MODELS
+
 MODELS = {
     "clap": {
         "id": "laion/clap-htsat-unfused",
@@ -20,7 +22,9 @@ MODELS = {
         "embeddingVersion": "clap-music-uniform6x10s-mean-l2-v2",
     },
 }
-TEXT_MODELS = tuple(MODELS)
+BASE_MODELS = tuple(MODELS)
+MODELS.update(OPTIONAL_MODELS)
+TEXT_MODELS = (*BASE_MODELS, "muq")
 
 VOCAL_PROMPTS = (
     "A music track with a person singing.",
@@ -66,7 +70,7 @@ DEFAULT_MODEL_CACHE = WORKER_DIR / ".cache" / "huggingface"
 DEFAULT_AUDIO_TMP = WORKER_DIR / ".runtime" / "audio-tmp"
 
 MAX_TEXT_CHARACTERS = 1000
-TEXT_TOKEN_LIMITS = dict.fromkeys(TEXT_MODELS, 77)
+TEXT_TOKEN_LIMITS = {**dict.fromkeys(BASE_MODELS, 77), "muq": 512}
 
 MAX_CONCURRENT_INFERENCES = 1
 MAX_HTTP_CONNECTIONS = 8

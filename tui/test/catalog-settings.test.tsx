@@ -17,7 +17,7 @@ test("first run exposes every tab and can create a local catalog from Library", 
     expect(discovery.split("\n")[1]).toContain("Discovery  Library  Memory  Model  Providers  Settings")
 
     ui.mockInput.pressKey("3")
-    await ui.waitForFrame((frame) => frame.includes("Searches this session"))
+    await ui.waitForFrame((frame) => frame.includes("Saved searches"))
     ui.mockInput.pressKey("4")
     await ui.waitForFrame((frame) => frame.includes("Mode · Catalog metadata"))
     ui.mockInput.pressKey("5")

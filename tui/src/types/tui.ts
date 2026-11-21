@@ -1,3 +1,4 @@
+import type { SearchRequest } from "./search"
 import type { Accessor, JSX } from "solid-js"
 import type { setupForms } from "../constants/setup"
 import type { searchTabs, tabs } from "../constants/tui"
@@ -24,17 +25,16 @@ export interface SearchView {
 }
 
 export interface SearchStatus {
+  progress?: string
   pending: boolean
   reloading: boolean
   count: number
 }
 
-export interface SearchHistoryEntry {
-  query: string
-  count: number
-}
-
 export interface DiscoveryRun {
+  request: SearchRequest
+  searchId?: string
+  normalizedText?: string
   query: string
   stats: SearchResponse["stats"]
   model?: string
@@ -62,6 +62,7 @@ export interface ProviderCardProps {
   enabled: boolean
   children?: JSX.Element
   columns: boolean
+  statusLabel: string
 }
 
 export type TuiState = ReturnType<typeof createTuiState>
@@ -69,7 +70,7 @@ export type TuiState = ReturnType<typeof createTuiState>
 export type AppProps = { core: MusicCore }
 export type StateProps = { state: TuiState }
 export type InfoPaneProps = StateProps & { tab: InfoTab }
-export type SetupEditorProps = { editor: SetupEditorState }
+export type SetupEditorProps = { editor: SetupEditorState; t: (label: string) => string }
 export type TrackDetailsProps = { track: TrackDisplay }
 
 export interface TrackDisplay {

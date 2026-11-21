@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from http_server import HttpConfig, WorkerHTTPServer
+
 from worker import MAX_AUDIO_BYTES, WorkerError
 
 TOKEN = secrets.token_urlsafe(32)
@@ -104,7 +105,7 @@ class HttpServerTests(unittest.TestCase):
 
     def test_text_model_selection_and_unknown_key_rejection(self):
         with patch.object(self.engine, "embed_text", return_value={"model": "music-clap"}) as embed:
-            status, body = self.request(
+            status, _body = self.request(
                 "POST",
                 "/embed/text",
                 json.dumps({"text": "techno", "model": "music-clap"}),

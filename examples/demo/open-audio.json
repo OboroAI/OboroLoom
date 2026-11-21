@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "recordings": [
+    {
+      "id": "gnossienne-one",
+      "title": "Gnossienne No. 1",
+      "artist": "La Pianista",
+      "genre": "classical piano",
+      "duration": 217.996,
+      "attribution": "Erik Satie, performed by La Pianista. Original recording, Wikimedia Commons.",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Satie_-_Gnossienne_1.ogg",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "audioUrl": "https://upload.wikimedia.org/wikipedia/commons/9/91/Satie_-_Gnossienne_1.ogg",
+      "sha256": "05a57d53d115f0220dc2e73545f12d896f34650107e264a380a4204ca85c02e9",
+      "allowAnalysis": true,
+      "allowPlayback": true
+    },
+    {
+      "id": "gymnopedie-one",
+      "title": "Gymnopédie No. 1",
+      "artist": "Kevin MacLeod",
+      "album": "Classical Sampler",
+      "genre": "classical piano",
+      "duration": 187.8,
+      "attribution": "Erik Satie, performed by Kevin MacLeod. Original recording, Wikimedia Commons.",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Kevin_MacLeod_-_Erik_Satie_Gymnopedie_No_1.ogg",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "audioUrl": "https://upload.wikimedia.org/wikipedia/commons/6/68/Kevin_MacLeod_-_Erik_Satie_Gymnopedie_No_1.ogg",
+      "sha256": "67a914a1e3e00d2381fed9d2c0278c47b1088d9077789a973a04189f013fd76b",
+      "allowAnalysis": true,
+      "allowPlayback": true
+    }
+  ]
+}

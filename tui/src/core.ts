@@ -1,16 +1,19 @@
 import { randomUUID } from "node:crypto"
-import { readFile } from "node:fs/promises"
-import { dirname, resolve } from "node:path"
+import { mkdtemp, mkdir, readFile, rm, stat } from "node:fs/promises"
+import { dirname, resolve, join } from "node:path"
+import { generateDemo } from "../../examples/demo/generate.mjs"
+import { loadProviderConfig } from "../../src/providers/configuration.mjs"
+import { importLibrary } from "../../src/library/import.mjs"
 import * as coreApi from "../../src/index.mjs"
 import {
-  clearCatalogPathSetting, defaultCatalogPath, isMissingFile, readCatalogPathSetting, resolveEnteredPath,
-  saveCatalogPathSetting, updateCatalogFile,
+  clearCatalogPathSetting, configDirectory, defaultCatalogPath, isMissingFile, readCatalogPathSetting, resolveEnteredPath,
+  saveCatalogPathSetting, updateCatalogFile, readSetting, saveSetting,
 } from "./catalog-files"
 import { optionalCatalogFields, requiredCatalogFields } from "./constants/catalog"
 import { createDiscovery } from "./discovery"
 import { loadDiscoverySettings, saveDiscoverySettings } from "./discovery-settings"
 import { errorMessage } from "./format"
-import type { CatalogEntry, CatalogSource, LoadedCatalog, MusicCore, MusicCoreApi, NewTrack, Track } from "./types/core"
+import type { CatalogEntry, CatalogSource, LoadedCatalog, MusicCore, MusicCoreApi, NewTrack } from "./types/core"
 import type { DiscoveryConfiguration } from "./types/discovery"
 
 function isCatalogEntry(value: unknown): value is CatalogEntry {
@@ -60,6 +63,22 @@ export async function useDefaultCatalog(discovery: DiscoveryConfiguration): Prom
   return loadCatalog(defaultCatalogPath(), "default", discovery)
 }
 
+export async function connectDemo(discovery: DiscoveryConfiguration) {
+  const previous = await readSetting("demo-library")
+  if (previous && (await stat(previous).catch(() => undefined))?.isFile()) return connectCatalog(previous, discovery)
+  const root = join(configDirectory(), "demo")
+  await mkdir(root, { recursive: true })
+  const directory = await mkdtemp(join(root, "library-"))
+  try {
+    const generated = await generateDemo(directory)
+    await saveSetting("demo-library", generated)
+    return await connectCatalog(generated, discovery)
+  } catch (error) {
+    await rm(directory, { recursive: true, force: true })
+    throw error
+  }
+}
+
 async function readEntries(path: string): Promise<CatalogEntry[]> {
   const entries: unknown = JSON.parse(await readFile(path, "utf8"))
   if (!Array.isArray(entries) || !entries.every(isCatalogEntry)) {
@@ -88,9 +107,7 @@ async function readCatalog(path: string, source: CatalogSource): Promise<LoadedC
     const entries = await readEntries(path)
 
     const tracks = createLocalTracks(entries, { root: dirname(path) })
-    const library = entries.map(({ id, title, artist, album, genre, duration }) => ({
-      id, title, artist, album, genre, duration,
-    }))
+    const library = entries.map(({ file, ...entry }) => ({ ...entry, hasAudio: Boolean(file), canPreview: Boolean(file) }))
 
     return { tracks, library, hasAudio: entries.some(({ file }) => Boolean(file)), catalog: "ready" }
   } catch (cause) {
@@ -111,15 +128,18 @@ async function loadCatalog(path: string, source: CatalogSource, discovery: Disco
   return buildMusicCore(await readCatalog(path, source), path, source, discovery, settingsError)
 }
 
-function buildMusicCore(loaded: LoadedCatalog, path: string, source: CatalogSource,
-  discovery: DiscoveryConfiguration, settingsError?: string): MusicCore {
+async function buildMusicCore(loaded: LoadedCatalog, path: string, source: CatalogSource,
+  discovery: DiscoveryConfiguration, settingsError?: string): Promise<MusicCore> {
   const { tracks, library, catalog, error, hasAudio } = loaded
-  const { search, close } = createDiscovery(tracks, hasAudio, discovery.settings)
+  const services = await createDiscovery(tracks, hasAudio, discovery.settings, path)
 
   return {
-    catalog, path, source, error, settingsError, library, discovery, hasAudio, search, close,
-    async filter(query: string, signal: AbortSignal): Promise<Track[]> {
-      return tracks.search({ query, limit: library.length, signal }).tracks
+    catalog, path, source, error, settingsError, library, discovery, hasAudio, ...services,
+    async import(sourcePath, signal) {
+      const result = await importLibrary(resolveEnteredPath(sourcePath), path, { signal })
+      const next = await loadCatalog(path, source, discovery, settingsError)
+      next.importSummary = { added: result.added, updated: result.updated, removed: result.removed, warnings: result.warnings }
+      return next
     },
     reload: () => loadCatalog(path, source, discovery, settingsError),
     async addTrack(track) {
@@ -128,6 +148,7 @@ function buildMusicCore(loaded: LoadedCatalog, path: string, source: CatalogSour
       return loadCatalog(path, source, discovery, settingsError)
     },
     async configure(patch) {
+      if (patch.providerFile) await loadProviderConfig(patch.providerFile)
       const next = await saveDiscoverySettings({ ...discovery.settings, ...patch })
 
       return buildMusicCore(loaded, path, source, next, settingsError)

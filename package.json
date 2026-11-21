@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13.0"
   },
   "exports": {
     ".": "./src/index.mjs",
@@ -15,9 +15,13 @@
     "format": "biome format --write",
     "format:check": "biome format",
     "lint": "biome lint",
-    "test": "node --test"
+    "test": "node --test",
+    "web": "node web/server.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8"
+  },
+  "dependencies": {
+    "ws": "8.23.0"
   }
 }

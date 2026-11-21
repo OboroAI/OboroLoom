@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>Discovery · Oboro Music</title>
+    <link rel="stylesheet" href="/discovery.css">
+  </head>
+  <body>
+    <header>
+      <span class="brand">Oboro Music</span>
+      <nav aria-label="Разделы">
+        <button data-tab="search" aria-current="page">Поиск</button
+        ><button data-tab="library">Медиатека</button
+        ><button data-tab="likes">Понравилось</button
+        ><button data-tab="history">История</button>
+      </nav>
+    </header>
+    <main>
+      <section id="search">
+        <h1>Discovery</h1>
+        <form id="discovery">
+          <fieldset class="mode">
+            <legend>Искать по</legend>
+            <label
+              ><input type="radio" name="mode" value="text" checked>
+              Описанию</label
+            ><label><input type="radio" name="mode" value="track"> Треку</label>
+          </fieldset>
+          <label id="description"
+            >Описание музыки<input
+              id="query"
+              name="text"
+              type="search"
+              placeholder="Например, медленный эмбиент с пианино"
+              maxlength="1000"
+            ></label
+          >
+          <div id="reference" hidden>
+            <label
+              >Поиск в медиатеке<input
+                id="library-search"
+                type="search"
+                placeholder="Название или исполнитель"
+              ></label
+            ><label>Трек<select id="track"></select></label>
+            <label class="check"
+              ><input id="fragment" type="checkbox"> Выбрать отрывок</label
+            >
+            <div id="editor" hidden>
+              <canvas
+                id="wave"
+                aria-label="Волна записи. Точные границы можно задать полями ниже."
+              ></canvas>
+              <div class="interval">
+                <label
+                  >Начало<input id="start" value="0" inputmode="decimal"></label
+                ><input
+                  type="range"
+                  id="start-range"
+                  step="0.1"
+                  aria-label="Начало отрывка"
+                ><label
+                  >Конец<input id="end" value="10" inputmode="decimal"></label
+                ><input
+                  type="range"
+                  id="end-range"
+                  step="0.1"
+                  aria-label="Конец отрывка"
+                >
+              </div>
+              <button type="button" id="audition">Прослушать отрывок</button
+              ><span id="duration"></span>
+            </div>
+          </div>
+          <details id="settings">
+            <summary>Настройки поиска</summary>
+            <div class="settings">
+              <label
+                >Модель<select id="model">
+                  <option value="">Только метаданные</option>
+                  <option value="clap">CLAP</option>
+                  <option value="music-clap">Music-CLAP</option>
+                  <option value="mert">MERT · эксперимент</option>
+                  <option value="mert-mixed">MERT Mixed · эксперимент</option>
+                  <option value="muq">MuQ · эксперимент</option>
+                  <option value="hybrid">Hybrid · эксперимент</option>
+                </select></label
+              >
+              <label
+                >Глубина<select id="depth">
+                  <option value="balanced">Обычная</option>
+                  <option value="fast">Быстрая</option>
+                  <option value="deep">Глубокая</option>
+                </select></label
+              >
+              <label
+                >Разнообразие<select id="diversity">
+                  <option value="balanced">Баланс</option>
+                  <option value="close">Ближе к запросу</option>
+                  <option value="explore">Больше артистов</option>
+                </select></label
+              >
+              <label>Жанр<input id="genre"></label
+              ><label>Настроение<input id="mood"></label
+              ><label>Инструменты<input id="instrument"></label>
+              <label
+                >Темп<select id="tempo">
+                  <option value="">Любой</option>
+                  <option value="slow">Медленный</option>
+                  <option value="moderate">Средний</option>
+                  <option value="fast">Быстрый</option>
+                </select></label
+              >
+              <label class="check"
+                ><input type="checkbox" id="instrumental"> Без слов
+                <small>Нужна аудиомодель</small></label
+              >
+              <label class="check"
+                ><input type="checkbox" id="online"> Сетевые источники</label
+              ><label class="check"
+                ><input type="checkbox" id="hideLibrary"> Только внешние
+                находки</label
+              ><label class="check"
+                ><input type="checkbox" id="hideSeen"> Скрыть виденное за 30
+                дней</label
+              ><label class="check"
+                ><input type="checkbox" id="hideKnown"> Скрыть знакомое</label
+              >
+            </div>
+            <div id="providers"></div>
+            <button type="button" id="spotify" hidden>Подключить Spotify</button
+            ><button type="button" id="model-check">
+              Проверить аудиомодели
+            </button>
+            <p id="model-state"></p>
+            <details>
+              <summary>Скробблинг прослушанных треков</summary>
+              <div id="scrobbling"></div>
+            </details>
+          </details>
+          <div class="actions">
+            <button id="submit" class="primary">Найти музыку</button
+            ><button type="button" id="cancel" hidden>Отменить</button
+            ><button type="button" id="reset">Сбросить</button>
+          </div>
+        </form>
+        <p id="status" aria-live="polite"></p>
+        <details id="info" hidden>
+          <summary>Сведения о запросе</summary>
+          <pre id="query-info"></pre>
+        </details>
+        <section id="matches" hidden>
+          <h2>Найденные записи</h2>
+          <div id="results"></div>
+        </section>
+      </section>
+      <section id="library" hidden>
+        <h1>Медиатека</h1>
+        <div class="settings">
+          <label
+            >Поиск в коллекции<input
+              id="browse-query"
+              type="search"
+              placeholder="Название, исполнитель или MBID"
+            ></label
+          ><label
+            >Искать среди<select id="library-kind">
+              <option value="track">Треков</option>
+              <option value="album">Альбомов</option>
+              <option value="artist">Исполнителей</option>
+            </select></label
+          >
+        </div>
+        <details>
+          <summary>Акустический индекс</summary>
+          <p>
+            Индекс ищет похожие записи по звуку во всей локальной медиатеке.
+            Используется модель из настроек поиска.
+          </p>
+          <button id="index-library">Обновить индекс</button
+          ><button id="cancel-index" hidden>Отменить</button>
+          <p id="index-state" aria-live="polite"></p>
+        </details>
+        <div id="browse-results"></div>
+      </section>
+      <section id="likes" hidden>
+        <h1>Понравилось</h1>
+        <div id="saved"></div>
+      </section>
+      <section id="history" hidden>
+        <h1>История поиска</h1>
+        <div id="recent"></div>
+      </section>
+      <p id="notice" role="status"></p>
+    </main>
+    <footer>
+      <div class="transport">
+        <div>
+          <strong id="playing">Плеер</strong
+          ><small id="artist">Выберите запись</small>
+        </div>
+        <button id="toggle" disabled>Играть</button
+        ><button id="next" disabled>Дальше</button
+        ><button id="stop-preview" hidden>Завершить превью</button>
+        <input
+          id="position"
+          type="range"
+          min="0"
+          max="0"
+          step="0.1"
+          value="0"
+          aria-label="Позиция"
+        ><output id="clock">0:00</output>
+        <label class="volume"
+          >Громкость<input
+            id="volume"
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value="0.8"
+          ></label
+        >
+      </div>
+      <details>
+        <summary>Очередь и устройства</summary>
+        <div class="queue-actions">
+          <button id="smart">Продолжить умной очередью</button
+          ><select
+            id="devices"
+            hidden
+            aria-label="Устройство воспроизведения"
+          ></select>
+        </div>
+        <ol id="queue"></ol>
+      </details>
+    </footer>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

@@ -1,5 +1,5 @@
 import { identity } from '../ranking.mjs'
-import { createRecordingIndex, groupRecordings } from './recording-identity.mjs'
+import { createRecordingIndex, groupRecordings, recordingExclusionKeys } from './recording-identity.mjs'
 
 export function createCandidateExclusion({ reference, excludeIdentities } = {}) {
   const excluded = new Set(excludeIdentities)
@@ -7,7 +7,7 @@ export function createCandidateExclusion({ reference, excludeIdentities } = {}) 
 
   if (recordings) recordings.add(reference)
 
-  return track => (excluded.size > 0 && excluded.has(identity(track))) ||
+  return track => (excluded.size > 0 && (excluded.has(identity(track)) || recordingExclusionKeys(track).some(key => excluded.has(key)))) ||
     recordings?.find(track, { metadata: false }) !== undefined
 }
 

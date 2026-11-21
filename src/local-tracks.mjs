@@ -1,75 +1,21 @@
-import { open } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
-import { MAX_AUDIO_BYTES } from "./constants/audio.mjs";
+import { createHash } from "node:crypto";
+import { createFullText } from "./library/full-text.mjs";
+import { fileWaveform, readFileFragment, readLocalAudio } from "./library/file-audio.mjs";
+import { browseLibrary, libraryScore, metadataFields, searchText, words } from "./library/browse.mjs";
 import { CATALOG_LIMIT, LOCAL_TRACKS_STATUS } from "./constants/catalog.mjs";
 import { createCandidateExclusion } from "./providers/exclusions.mjs";
 import { createRecordingIndex, groupRecordings } from "./providers/recording-identity.mjs";
-import { foldText } from "./text.mjs";
-
-const words = (value) =>
-  foldText(String(value ?? "")).match(/[\p{L}\p{N}]+/gu) ?? [];
-const searchText = (value) => words(value).join(" ");
-
-function scoreCatalogTrack(
-  { genres, searchable },
-  { terms, requestedGenre, preferredGenres, acoustic },
-) {
-  const matchedTermCount = terms.filter((term) =>
-    searchable.includes(term),
-  ).length;
-
-  const matchesRequestedGenre =
-    requestedGenre !== "" && genres.includes(requestedGenre);
-
-  const matchesText = terms.length === 0 || matchedTermCount > 0;
-  const matchesMetadata = requestedGenre ? matchesRequestedGenre : matchesText;
-
-  if (!acoustic && !matchesMetadata) {
+function candidateScore(record, { searchQuery, terms, requestedGenre, preferredGenres, acoustic }) {
+  const textScore = libraryScore(record, String(searchQuery || "").toLowerCase(), terms);
+  const matchesGenre = requestedGenre && record.fields.genre.includes(requestedGenre);
+  const catalogScore = textScore + Number(Boolean(matchesGenre)) +
+    Number(preferredGenres.some(genre => record.fields.genre.includes(genre)));
+  if (!acoustic && (requestedGenre ? !matchesGenre : !textScore)) {
     return null;
   }
-
-  const matchesPreferredGenre = preferredGenres.some((genre) =>
-    genres.includes(genre),
-  );
-
-  return (
-    matchedTermCount +
-    Number(matchesRequestedGenre) +
-    Number(matchesPreferredGenre)
-  );
-}
-
-async function readTrackFile(path, signal) {
-  const file = await open(path, "r");
-
-  try {
-    const stat = await file.stat();
-    if (!stat.isFile() || stat.size < 1 || stat.size > MAX_AUDIO_BYTES) {
-      throw new Error("Local audio must be a regular file of 1 byte to 32 MiB");
-    }
-
-    const bytes = Buffer.allocUnsafe(stat.size);
-    let offset = 0;
-
-    while (offset < bytes.length) {
-      signal?.throwIfAborted();
-      const { bytesRead } = await file.read(
-        bytes,
-        offset,
-        bytes.length - offset,
-        offset,
-      );
-
-      if (!bytesRead) throw new Error("Local audio file changed while reading");
-      offset += bytesRead;
-    }
-
-    signal?.throwIfAborted();
-
-    return bytes;
-  } finally {
-    await file.close();
-  }
+  return catalogScore;
 }
 
 function localCandidate(record) {
@@ -77,6 +23,7 @@ function localCandidate(record) {
     ...record.track,
     candidateSources: [LOCAL_TRACKS_STATUS.id],
     hasAudio: record.file !== undefined,
+    canPreview: record.file !== undefined,
   };
 }
 
@@ -94,8 +41,9 @@ function indexRecordings(records) {
 export function createLocalTracks(entries, { root = process.cwd() } = {}) {
   const records = new Map();
   let recordings;
+  let fullText;
 
-  for (const { file, ...track } of entries) {
+  for (const { file, importSource: _importSource, ...track } of entries) {
     const requiredFields = [track.id, track.title, track.artist];
 
     if (
@@ -116,16 +64,51 @@ export function createLocalTracks(entries, { root = process.cwd() } = {}) {
       throw new TypeError("The local track file must be a nonempty path");
     }
 
-    const metadata = [track.title, track.artist, track.album, track.genre];
+    const fields = metadataFields(track);
     records.set(track.id, {
       track: Object.freeze(track),
       file: file === undefined ? undefined : resolve(root, file),
-      genres: searchText(track.genre),
-      searchable: searchText(metadata.filter(Boolean).join(" ")),
+      fields,
     });
   }
 
+  const locate = id => records.get(typeof id === "string" ? id : id?.id)?.file;
+
   return {
+    browse(options = {}) {
+      const query = String(options.query || '').trim();
+      const source = query ? (fullText ??= createFullText(records))(query, options.kind) : records.values();
+      return browseLibrary(source, options);
+    },
+
+    audioIds() { return [...records.values()].filter(record => record.file).map(record => record.track.id); },
+
+    async fingerprint(id, { signal } = {}) {
+      signal?.throwIfAborted();
+      const path = locate(id);
+      if (!path) return;
+      const info = await stat(path, { bigint: true });
+      return createHash('sha256').update([path, info.dev, info.ino, info.size, info.ctimeNs, info.mtimeNs].join('|')).digest('hex');
+    },
+
+    async audioFile(id, { signal } = {}) {
+      signal?.throwIfAborted();
+      const path = locate(id);
+      if (!path) return null;
+      const info = await stat(path);
+      return info.isFile() ? { path, size: info.size } : null;
+    },
+
+    readFragment(track, fragment, { signal } = {}) {
+      const path = locate(track);
+      if (path) return readFileFragment(path, fragment, signal);
+    },
+
+    waveform(track, { signal } = {}) {
+      const path = locate(track);
+      if (path) return fileWaveform(path, signal);
+    },
+
     get(id, { signal } = {}) {
       signal?.throwIfAborted();
 
@@ -139,12 +122,12 @@ export function createLocalTracks(entries, { root = process.cwd() } = {}) {
       return recordings.findAll(track).flat();
     },
 
-    async readAudio(track, { signal } = {}) {
+    async readAudio(track, { signal, fragment } = {}) {
       signal?.throwIfAborted();
 
       const path = records.get(track.id)?.file;
 
-      return path === undefined ? null : readTrackFile(path, signal);
+      return path === undefined ? null : readLocalAudio(path, { duration: records.get(track.id).track.duration, fragment, signal });
     },
 
     search({
@@ -156,6 +139,7 @@ export function createLocalTracks(entries, { root = process.cwd() } = {}) {
       limit = CATALOG_LIMIT,
       excludeIdentities,
       acoustic = false,
+      acousticScores,
       signal,
     } = {}) {
       const searchQuery = query || seed?.genre || seed?.artist;
@@ -166,7 +150,7 @@ export function createLocalTracks(entries, { root = process.cwd() } = {}) {
         .filter(Boolean);
 
       const requestedGenre = searchText(explicitGenre);
-      const criteria = { terms, requestedGenre, preferredGenres, acoustic };
+
       const isExcluded = createCandidateExclusion({ reference, excludeIdentities });
 
       const tracks = [];
@@ -178,15 +162,16 @@ export function createLocalTracks(entries, { root = process.cwd() } = {}) {
           continue;
         }
 
-        const catalogScore = scoreCatalogTrack(record, criteria);
-        if (catalogScore === null) {
-          continue;
-        }
-
+        const catalogScore = candidateScore(record, { searchQuery, terms, requestedGenre, preferredGenres, acoustic });
+        if (catalogScore === null) continue;
         tracks.push({ ...localCandidate(record), catalogScore });
       }
 
       tracks.sort((left, right) => {
+        if (acousticScores?.size) {
+          const indexed = (acousticScores.get(right.id) ?? -2) - (acousticScores.get(left.id) ?? -2);
+          if (indexed) return indexed;
+        }
         const audioDifference = Number(right.hasAudio) - Number(left.hasAudio);
         const scoreDifference = right.catalogScore - left.catalogScore;
 

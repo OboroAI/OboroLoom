@@ -15,6 +15,35 @@ export const setupForms = {
       { key: "file", label: "Audio path", example: "Optional · absolute or relative to catalog" },
     ],
   },
+  import: {
+    title: "Import music library", action: "Import",
+    fields: [{ key: "path", label: "Source", example: "~/Music or catalog.json" }],
+  },
+  options: {
+    title: "Discovery options", action: "Search",
+    fields: [
+      { key: "description", label: "Description", example: "Text search · leave empty for a reference" },
+      { key: "track", label: "Reference ID", example: "Selected library track" },
+      { key: "start", label: "Start", example: "Seconds or MM:SS" },
+      { key: "end", label: "End", example: "Seconds or MM:SS" },
+      { key: "genre", label: "Genre", example: "ambient, jazz…" },
+      { key: "mood", label: "Mood", example: "calm, dark…" },
+      { key: "tempo", label: "Tempo", example: "slow / moderate / fast" },
+      { key: "instrument", label: "Instrument", example: "piano, synths…" },
+      { key: "vocals", label: "Vocals", example: "instrumental / vocals" },
+      { key: "diversity", label: "Diversity", example: "close / balanced / explore" },
+      { key: "depth", label: "Depth", example: "fast / balanced / deep" },
+      { key: "model", label: "Model", example: "metadata, clap, music-clap, mert, mert-mixed, muq, hybrid" },
+    ],
+  },
+  providers: {
+    title: "Connect provider configuration", action: "Connect",
+    fields: [{ key: "path", label: "Config JSON", example: "Personal provider file · blank to disconnect" }],
+  },
+  providerCheck: {
+    title: "Check provider", action: "Test connection",
+    fields: [{ key: "provider", label: "Provider", example: "lastfm, deezer, spotify, navidrome, openAudio" }],
+  },
   audio: {
     title: "Audio runtime",
     action: "Save runtime",

@@ -8,6 +8,11 @@ export type AudioDevice = typeof audioDevices[number]
 export type WeightTarget = AcousticModel | "translator"
 
 export interface DiscoverySettings {
+  providerFile?: string
+  language?: "en" | "ru"
+  hideSeen?: boolean
+  hideKnown?: boolean
+  hideLibrary?: boolean
   listenBrainz: boolean
   model: DiscoveryModel
   depth: SearchDepth

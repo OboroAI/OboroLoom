@@ -1,5 +1,6 @@
+import { withWriter } from "../../src/storage/lock.mjs"
 import { randomUUID } from "node:crypto"
-import { chmod, lstat, mkdir, open, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
+import { chmod, lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { catalogDirectoryName, catalogPathSetting, defaultCatalogName } from "./constants/catalog"
@@ -12,7 +13,7 @@ export function isMissingFile(error: unknown) {
   return hasCode(error, "ENOENT")
 }
 
-function configDirectory() {
+export function configDirectory() {
   return resolve(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), catalogDirectoryName)
 }
 
@@ -68,20 +69,8 @@ export async function updateCatalogFile(path: string, update: () => Promise<stri
     if (!isMissingFile(error)) throw error
   })
   const target = existing?.isSymbolicLink() ? await realpath(path) : path
-  await mkdir(dirname(target), { recursive: true })
-
-  const lockPath = `${target}.lock`
-  const lock = await open(lockPath, "wx").catch((error) => {
-    if (hasCode(error, "EEXIST")) throw new Error("Catalog is being edited. Try again in a moment.")
-
-    throw error
-  })
-
-  try {
+  await withWriter(target, async () => {
     const mode = target === path ? existing?.mode : (await stat(target)).mode
     await replaceFile(target, await update(), mode)
-  } finally {
-    await lock.close()
-    await rm(lockPath, { force: true })
-  }
+  })
 }

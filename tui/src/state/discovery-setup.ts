@@ -2,7 +2,6 @@ import { createMemo, createSignal, onCleanup } from "solid-js"
 import type { Accessor } from "solid-js"
 import { audioRuntime, prepareWeights, verifyLocalAnalyzer } from "../audio-setup"
 import { modelChoices, searchDepths } from "../constants/discovery"
-import { verifyListenBrainz } from "../discovery"
 import { errorMessage, singleLine } from "../format"
 import type { MusicCore } from "../types/core"
 import type { DiscoveryModel, DiscoverySettings } from "../types/discovery"
@@ -70,7 +69,8 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
     }
   }
 
-  const testProvider = () => run("Providers", "Testing ListenBrainz…", verifyListenBrainz)
+  const checkProvider = (id: string) => run("Providers", `Testing ${id}…`, signal => core().checkProvider(id, signal))
+  const testProvider = () => checkProvider("listenbrainz")
   const verifyModel = () => {
     const model = activeModel()
     if (model !== "metadata") {
@@ -96,7 +96,7 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
   }
 
   return {
-    saving, settings, toggleProvider, testProvider, providerMessage, audioMessage, selectModel, cycleDepth,
+    saving, settings, configure, checkProvider, toggleProvider, testProvider, providerMessage, audioMessage, selectModel, cycleDepth,
     verifyModel, downloadWeights, downloadTranslator, activeModel, usesModel, modelLabel, cancel, clearAudio,
     error: () => error() ?? core().discovery.error,
     running: (area: SetupArea) => job()?.area === area,

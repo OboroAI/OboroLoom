@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from functools import lru_cache
 from typing import TYPE_CHECKING, BinaryIO
 
 from oboro_worker.constants import (
@@ -61,9 +62,24 @@ def segment_plan(duration: float) -> list[tuple[float, float]]:
     ]
 
 
+@lru_cache(maxsize=8)
+def _supports_seekable_input(executable: str) -> bool:
+    """Read the binary's input protocol list once per running worker."""
+    try:
+        result = subprocess.run(
+            [executable, "-hide_banner", "-protocols"], capture_output=True, text=True, timeout=3, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    inputs = result.stdout.partition("Input:")[2].partition("Output:")[0]
+    return result.returncode == 0 and "fd" in inputs.split()
+
+
 def decoder_available(config: Config) -> bool:
-    """Check that both FFmpeg tools can be located without opening an upload."""
-    return bool(shutil.which(config.ffmpeg) and shutil.which(config.ffprobe))
+    """Both selected binaries must accept a seekable file on stdin."""
+    ffmpeg = shutil.which(config.ffmpeg)
+    ffprobe = shutil.which(config.ffprobe)
+    return bool(ffmpeg and ffprobe and _supports_seekable_input(ffmpeg) and _supports_seekable_input(ffprobe))
 
 
 def _run_decoder(command: list[str], source: BinaryIO, deadline: float) -> subprocess.CompletedProcess[bytes]:

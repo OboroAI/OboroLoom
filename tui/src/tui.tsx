@@ -29,14 +29,14 @@ export function App(props: AppProps) {
 
       <Switch>
         <Match when={state.setupEditor.isOpen()}>
-          <SetupEditor editor={state.setupEditor} />
+          <SetupEditor t={state.t} editor={state.setupEditor} />
         </Match>
 
         <Match when={state.overlay() === "help"}>
           <scrollbox flexGrow={1} minHeight={0} paddingX={1}>
-            <Line color={colors.accent}><strong>Keyboard shortcuts</strong></Line>
+            <Line color={colors.accent}><strong>{state.t("Keyboard shortcuts")}</strong></Line>
             <For each={shortcuts}>{([key, behavior]) =>
-              <text fg={colors.text}><strong>{key}</strong>{"  "}{behavior}</text>
+              <text fg={colors.text}><strong>{key}</strong>{"  "}{state.t(behavior)}</text>
             }</For>
           </scrollbox>
         </Match>
@@ -51,9 +51,9 @@ export function App(props: AppProps) {
       </Switch>
 
       <box flexDirection="row" height={1} flexShrink={0} backgroundColor={colors.panel} paddingLeft={1}>
-        <Line grow color={colors.muted}>{state.footerHint()}</Line>
-        <Button label={state.footerActionLabel()} action={state.footerAction} />
-        <Button label="q quit" action={state.quit} />
+        <Line grow color={colors.muted}>{state.t(state.footerHint())}</Line>
+        <Button label={state.t(state.footerActionLabel())} action={state.footerAction} />
+        <Button label={state.t("q quit")} action={state.quit} />
       </box>
     </Show>
   </box>

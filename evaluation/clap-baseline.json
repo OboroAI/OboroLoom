@@ -1,0 +1,218 @@
+{
+  "version": 1,
+  "model": {
+    "id": "laion/clap-htsat-unfused",
+    "revision": "8fa0f1c6d0433df6e97c127f64b2a1d6c0dcda8a",
+    "dimension": 512,
+    "sampleRate": 48000,
+    "embeddingVersion": "clap-unfused-uniform6x10s-mean-l2-v2",
+    "state": "unloaded",
+    "error": null,
+    "enabled": true,
+    "capabilities": {
+      "audio": true,
+      "text": true,
+      "segments": true,
+      "vocals": true
+    }
+  },
+  "queries": [
+    "catalog",
+    "english",
+    "russian",
+    "reference",
+    "fragment"
+  ],
+  "runs": {
+    "cold": {
+      "catalog": [
+        {
+          "id": "demo:tide",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "catalog"
+        },
+        {
+          "id": "demo:inlet",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "catalog"
+        }
+      ],
+      "english": [
+        {
+          "id": "demo:tide",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        },
+        {
+          "id": "demo:inlet",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        }
+      ],
+      "russian": [
+        {
+          "id": "demo:relay",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        },
+        {
+          "id": "demo:tide",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        }
+      ],
+      "reference": [
+        {
+          "id": "demo:inlet",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        },
+        {
+          "id": "demo:relay",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        }
+      ],
+      "fragment": [
+        {
+          "id": "demo:inlet",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        },
+        {
+          "id": "demo:relay",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        }
+      ]
+    },
+    "repeat": {
+      "catalog": [
+        {
+          "id": "demo:tide",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "catalog"
+        },
+        {
+          "id": "demo:inlet",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "catalog"
+        }
+      ],
+      "english": [
+        {
+          "id": "demo:tide",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        },
+        {
+          "id": "demo:inlet",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        }
+      ],
+      "russian": [
+        {
+          "id": "demo:relay",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        },
+        {
+          "id": "demo:tide",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        }
+      ],
+      "reference": [
+        {
+          "id": "demo:inlet",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        },
+        {
+          "id": "demo:relay",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        }
+      ],
+      "fragment": [
+        {
+          "id": "demo:inlet",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        },
+        {
+          "id": "demo:relay",
+          "artist": "Oboro Synthesizer",
+          "album": "Discovery Studies",
+          "matchType": "audio"
+        }
+      ]
+    }
+  },
+  "measurements": {
+    "cold": {
+      "catalog": {
+        "elapsedMs": 1.77,
+        "modelCalls": 0
+      },
+      "english": {
+        "elapsedMs": 6278.22,
+        "modelCalls": 27
+      },
+      "russian": {
+        "elapsedMs": 2524.04,
+        "modelCalls": 27
+      },
+      "reference": {
+        "elapsedMs": 1703.63,
+        "modelCalls": 26
+      },
+      "fragment": {
+        "elapsedMs": 1559.58,
+        "modelCalls": 26
+      }
+    },
+    "repeat": {
+      "catalog": {
+        "elapsedMs": 0.14,
+        "modelCalls": 0
+      },
+      "english": {
+        "elapsedMs": 1662.15,
+        "modelCalls": 27
+      },
+      "russian": {
+        "elapsedMs": 1720.02,
+        "modelCalls": 27
+      },
+      "reference": {
+        "elapsedMs": 1771.48,
+        "modelCalls": 26
+      },
+      "fragment": {
+        "elapsedMs": 2242.17,
+        "modelCalls": 26
+      }
+    }
+  }
+}

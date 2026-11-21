@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from text_normalization import LocalTranslator
+
 from worker import MODELS, Config, EmbeddingEngine, WorkerError, normalize
 
 
@@ -42,7 +43,7 @@ class WorkerTests(unittest.TestCase):
         import numpy as np
         import torch
 
-        for name in MODELS:
+        for name in ("clap", "music-clap"):
             with self.subTest(model=name):
                 self._check_audio_embedding(name, np, torch)
 
@@ -97,7 +98,6 @@ class WorkerTests(unittest.TestCase):
 
     def test_tempo_reports_periodicity_and_unknown_for_unpitched_constant(self):
         import numpy as np
-
         from audio_features import estimate_tempo
 
         rate = 24000
@@ -174,7 +174,7 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(text.call_count, 1)
 
     def test_model_registry_uses_pinned_revisions_and_no_paths(self):
-        self.assertEqual(set(MODELS), {"clap", "music-clap"})
+        self.assertEqual(set(MODELS), {"clap", "music-clap", "mert", "mert-mixed", "muq"})
         for spec in MODELS.values():
             self.assertRegex(spec["revision"], r"^[a-f0-9]{40}$")
             self.assertRegex(spec["id"], r"^[\w.-]+/[\w.-]+$")

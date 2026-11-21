@@ -1,4 +1,5 @@
 import {
+  AUDIO_SOURCE_FIELDS,
   CANDIDATE_ALBUM_CAP_DIVISOR,
   CANDIDATE_ALBUM_MIN_CAP,
   CANDIDATE_ARTIST_CAP_DIVISOR,
@@ -21,21 +22,43 @@ function trackWithRank(track, source, rank) {
   const catalogRanks = { ...track.catalogRanks }
   if (rank !== undefined && (local || !Object.keys(catalogRanks).length)) catalogRanks[source] = rank
 
-  return { ...track, hasAudio: local && Boolean(track.hasAudio), candidateSources: sources, catalogRanks }
+  return { ...track, hasAudio: Boolean(track.hasAudio && (local || track.audioSource)), candidateSources: sources, catalogRanks }
 }
 
-function mergeTrack(first, second) {
-  const [primary, alternate] = second.hasAudio && !first.hasAudio ? [second, first] : [first, second]
-  const track = { ...primary }
+function sourceLinks(track) {
+  const links = Array.isArray(track.links) ? [...track.links] : []
+  const url = track.sourceUrl || track.url
+  if (url && !links.some(link => link.url === url)) links.push({
+    url, provider: track.provider || (track.candidateSources?.[0]?.startsWith('listenbrainz-') ? 'musicbrainz' : 'source'),
+    attribution: track.attribution, license: track.license, licenseUrl: track.licenseUrl,
+  })
+  return links
+}
 
+function mergeMetadata(track, alternate) {
   for (const field of SHARED_RECORDING_FIELDS) {
     if (!track[field] && alternate[field]) track[field] = alternate[field]
   }
   for (const field of SHARED_RECORDING_LIST_FIELDS) {
     if (!alternate[field]?.length) continue
-    track[field] = [...new Set([...(primary[field] ?? []), ...alternate[field]])]
+    track[field] = [...new Set([...(track[field] ?? []), ...alternate[field]])]
   }
 
+}
+
+function mergeTrack(first, second) {
+  const keepLocalId = first.candidateSources.includes(LOCAL_TRACKS_STATUS.id) && !second.candidateSources.includes(LOCAL_TRACKS_STATUS.id)
+  const [primary, alternate] = second.hasAudio && !first.hasAudio && !keepLocalId ? [second, first] : [first, second]
+  const track = { ...primary }
+  // An open recording's license covers that file, not a locally owned edition.
+  if (!track.hasAudio && alternate.audioSource) {
+    for (const key of AUDIO_SOURCE_FIELDS) track[key] = alternate[key]
+  }
+  const links = [...sourceLinks(primary), ...sourceLinks(alternate)]
+  if (links.length) track.links = [...new Map(links.map(link => [link.url, link])).values()]
+
+  mergeMetadata(track, alternate)
+  track.hasAudio = Boolean(first.hasAudio || second.hasAudio)
   track.candidateSources = [...new Set([...first.candidateSources, ...second.candidateSources])]
   track.catalogRanks = { ...first.catalogRanks }
   for (const [source, rank] of Object.entries(second.catalogRanks)) {
@@ -55,6 +78,10 @@ function rankedTracks(tracks, source) {
   }
 
   return ranked
+}
+
+function isLibraryRecording(track) {
+  return track.provider === 'navidrome' || track.candidateSources.includes(LOCAL_TRACKS_STATUS.id)
 }
 
 async function findAdditionalLocalTracks(local, localTracks, onlineTracks, signal) {
@@ -190,10 +217,14 @@ export function combineProviders({ local, online }) {
       const additionalLocal = await findAdditionalLocalTracks(local, localTracks, onlineTracks, input.signal)
       input.signal?.throwIfAborted()
 
-      const canonical = canonicalTracks(groupCandidates([...localTracks, ...additionalLocal, ...onlineTracks], {
-        reference: input.reference ?? input.seed,
+      const recordings = groupCandidates([...localTracks, ...additionalLocal, ...onlineTracks], {
+        reference: input.reference && input.reference !== input.seed ? input.reference : fromOnline.resolvedSeed ?? input.reference ?? input.seed,
         excludeIdentities: input.excludeIdentities,
-      }))
+      })
+      const eligible = input.hideLibrary
+        ? recordings.filter(group => !group.some(isLibraryRecording))
+        : recordings
+      const canonical = canonicalTracks(eligible)
       // Local matches outside the search results keep their online candidate's position.
       const groups = [localTracks, onlineTracks].map(group => group.map(track => canonical.get(track)).filter(Boolean))
 

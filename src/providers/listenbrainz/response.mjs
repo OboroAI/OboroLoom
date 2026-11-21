@@ -10,10 +10,10 @@ export function warning(error, fallback) {
 }
 
 export function createRequest({ fetchImpl, timeoutMs, userAgent }) {
-  return async function request(path, params, signal) {
+  return async function request(path, params, signal, origin = LISTENBRAINZ_ORIGIN) {
     signal?.throwIfAborted()
 
-    const url = new URL(path, LISTENBRAINZ_ORIGIN)
+    const url = new URL(path, origin)
     for (const [name, value] of Object.entries(params)) url.searchParams.set(name, String(value))
 
     let response

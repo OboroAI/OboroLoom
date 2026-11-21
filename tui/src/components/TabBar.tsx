@@ -9,14 +9,14 @@ export function TabBar({ state }: StateProps) {
       <For each={state.layout.tabGroups()}>{(group) =>
         <box flexDirection="row" height={1}>
           <For each={group}>{(tab) =>
-            <Button label={tab} action={() => state.navigate(tab)} active={state.tab() === tab} />
+            <Button label={state.t(tab)} action={() => state.navigate(tab)} active={state.tab() === tab} />
           }</For>
         </box>
       }</For>
     }>
       <box flexDirection="row" height={1}>
         <Button label="‹" action={() => state.cycle(-1)} />
-        <Button label={state.tab()} active action={() => state.navigate(state.tab())} />
+        <Button label={state.t(state.tab())} active action={() => state.navigate(state.tab())} />
         <Button label="›" action={() => state.cycle(1)} />
       </box>
     </Show>

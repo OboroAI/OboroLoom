@@ -4,7 +4,7 @@ import { sharedSimilarity } from './similarity.mjs'
 
 export function trackAffinities(tracks, feedback, vectors, keys) {
   const liked = feedback.filter(track => track.rating === 'like').slice(-20)
-    .map(track => ({ artist: normalizedName(track.artist), vector: vectors.get(track.id) || {} }))
+    .map(track => ({ artist: normalizedName(track.artist), vector: track.historicalVectors ?? vectors.get(track.id) ?? {} }))
 
   if (!liked.length) return new Map()
 

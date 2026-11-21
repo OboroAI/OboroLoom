@@ -45,3 +45,4 @@ downloads/
 *.mov
 *.mp4
 *.mka
+dist/
