@@ -14,26 +14,26 @@ export const cliOptions = {
   "listenbrainz": string, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" },
 } as const
 
-export const help = `oboro-music ${version} · Discovery and library
+export const help = `oboro-loom ${version} · Discovery and library
 
-  oboro-music [tui] [--catalog <file>]
-  oboro-music status [--json]
-  oboro-music search ambient [--json]
-  oboro-music search --track <library-id> [--start <time> --end <time>] [--model clap]
-  oboro-music library [words] [--kind track|album|artist]
-  oboro-music import <folder-or-json> [--catalog <destination.json>]
-  oboro-music demo                       Generate and connect a local demo library
-  oboro-music index [--model <audio-model>] [--progress]
-  oboro-music history | likes
-  oboro-music rate <search-id> <track-id> like|dislike|known|remove
-  oboro-music replay <search-id>
-  oboro-music queue --track <id> [--queued <queued-id> ...]
-  oboro-music path <from-id> <to-id> [--steps 4] [--model clap]
-  oboro-music details --track <library-id>
-  oboro-music provider <provider-id>
-  oboro-music configure [--language ru|en] [--listenbrainz on|off] [--providers-file <path>]
+  oboro-loom [tui] [--catalog <file>]
+  oboro-loom status [--json]
+  oboro-loom search ambient [--json]
+  oboro-loom search --track <library-id> [--start <time> --end <time>] [--model clap]
+  oboro-loom library [words] [--kind track|album|artist]
+  oboro-loom import <folder-or-json> [--catalog <destination.json>]
+  oboro-loom demo                       Generate and connect a local demo library
+  oboro-loom index [--model <audio-model>] [--progress]
+  oboro-loom history | likes
+  oboro-loom rate <search-id> <track-id> like|dislike|known|remove
+  oboro-loom replay <search-id>
+  oboro-loom queue --track <id> [--queued <queued-id> ...]
+  oboro-loom path <from-id> <to-id> [--steps 4] [--model clap]
+  oboro-loom details --track <library-id>
+  oboro-loom provider <provider-id>
+  oboro-loom configure [--language ru|en] [--listenbrainz on|off] [--providers-file <path>]
                         [--model <id>] [--device cpu|mps] [--depth fast|balanced|deep]
-  oboro-music doctor [--model <id>] | prepare <model|translator>
+  oboro-loom doctor [--model <id>] | prepare <model|translator>
 
 Search options
   --start, --end       Seconds or MM:SS, 1–120 seconds per fragment
@@ -49,7 +49,7 @@ Search options
   --exclude <id>      Exclude a ranking identity (repeatable)
   --progress          Report progress to stderr
   --json              Print machine-readable output
-  --catalog <file>    Override the saved local library (or set OBORO_MUSIC_CATALOG)
+  --catalog <file>    Override the saved local library (or set OBORO_LOOM_CATALOG)
   -h, --help          Show help
   -v, --version       Print version
 `

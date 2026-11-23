@@ -1,10 +1,10 @@
 # Источники Discovery
 
-Локальный JSON-каталог работает без учётных записей. Терминальный клиент включает анонимный ListenBrainz при первой настройке. Для автономной работы выполните `oboro-music configure --listenbrainz off` и отключите остальные источники в файле конфигурации.
+Локальный JSON-каталог работает без учётных записей. Терминальный клиент включает анонимный ListenBrainz при первой настройке. Для автономной работы выполните `oboro-loom configure --listenbrainz off` и отключите остальные источники в файле конфигурации.
 
 ## Подключение
 
-Создайте личный JSON-файл на машине, где работает Oboro Music. У пользователя веб-сервера может быть собственный файл. Путь выбирается в Providers, через `oboro-music configure --providers-file /path/to/providers.json` или переменную `OBORO_PROVIDERS_FILE`. Измените `enabled` на `true` у нужных источников и перезапустите клиент после правки файла. В терминале переключатель ListenBrainz сохраняется отдельно. Проверьте соединение в Providers или командой `oboro-music provider open-audio`, подставив идентификатор из таблицы.
+Создайте личный JSON-файл на машине, где работает Oboro Loom. У пользователя веб-сервера может быть собственный файл. Путь выбирается в Providers, через `oboro-loom configure --providers-file /path/to/providers.json` или переменную `OBORO_PROVIDERS_FILE`. Измените `enabled` на `true` у нужных источников и перезапустите клиент после правки файла. В терминале переключатель ListenBrainz сохраняется отдельно. Проверьте соединение в Providers или командой `oboro-loom provider open-audio`, подставив идентификатор из таблицы.
 
 ```json
 {
@@ -32,7 +32,7 @@
 
 ## Записи и лицензии
 
-Команда `oboro-music demo` создаёт автономную медиатеку в профиле. Для переносимого примера выполните `node examples/demo/generate.mjs ./oboro-demo`. Каталог содержит три оригинальные синтезированные записи по 12 секунд. Их можно слушать, копировать, анализировать и изменять на условиях [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+Команда `oboro-loom demo` создаёт автономную медиатеку в профиле. Для переносимого примера выполните `node examples/demo/generate.mjs ./oboro-demo`. Каталог содержит три оригинальные синтезированные записи по 12 секунд. Их можно слушать, копировать, анализировать и изменять на условиях [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 Сетевой пример запрашивает оригинал исполнения и проверяет его SHA-256. Автор, произведение, источник и лицензия сохраняются с каждой записью. Включены «Gnossienne No. 1» Эрика Сати в исполнении La Pianista, CC BY-SA 3.0, и «Gymnopédie No. 1» Эрика Сати в исполнении Kevin MacLeod, CC BY 3.0. При распространении производного материала соблюдайте условия соответствующей записи. [La Pianista](https://commons.wikimedia.org/wiki/File:Satie_-_Gnossienne_1.ogg) · [Kevin MacLeod](https://commons.wikimedia.org/wiki/File:Kevin_MacLeod_-_Erik_Satie_Gymnopedie_No_1.ogg)
 

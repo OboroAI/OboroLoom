@@ -1,1 +1,1 @@
-"""Implementation of Oboro Music’s embedding worker."""
+"""Implementation of Oboro Loom’s embedding worker."""

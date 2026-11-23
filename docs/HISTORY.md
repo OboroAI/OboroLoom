@@ -8,7 +8,7 @@
 
 ## Импорт истории Studio v1
 
-Понадобятся Node.js 22.13 или новее и один выбранный JSON-файл из каталога Studio `users/`. В корне файла должны быть `"version": 1` и массив `records`. Имя исходного файла Studio содержит хеш логина владельца. Пути ниже приведены для примера. Команды запускаются из каталога Oboro Music.
+Понадобятся Node.js 22.13 или новее и один выбранный JSON-файл из каталога Studio `users/`. В корне файла должны быть `"version": 1` и массив `records`. Имя исходного файла Studio содержит хеш логина владельца. Пути ниже приведены для примера. Команды запускаются из каталога Oboro Loom.
 
 Для CLI и TUI укажите тот же файл каталога, с которым открываете Discovery.
 
@@ -19,7 +19,7 @@ node scripts/import-history.mjs "/backups/studio/users/alice.json" --catalog "/m
 Для веба передайте точный логин и каталог `history` внутри `OBORO_STATE_DIR`. Для локального сервера без входа укажите владельца `local`. При стандартном расположении состояния команда для логина `alice` выглядит так.
 
 ```sh
-node scripts/import-history.mjs "/backups/studio/users/alice.json" --directory "$HOME/.oboro-music/history" --owner alice
+node scripts/import-history.mjs "/backups/studio/users/alice.json" --directory "$HOME/.oboro-loom/history" --owner alice
 ```
 
 Импорт читает только указанный файл размером до 64 МиБ. Он сохраняет изменения в одной транзакции SQLite. Тот же файл можно подать повторно. В отчёте `records` и `skipped` показывают число принятых и пропущенных строк, `ratings` — число записанных оценок, `searches` — число обработанных групп выдачи. `alreadyImported: true` означает, что этот файл уже был обработан для владельца. Более свежая оценка или снятие оценки имеют приоритет при повторном импорте старого экспорта.

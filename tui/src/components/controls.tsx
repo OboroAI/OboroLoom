@@ -1,4 +1,5 @@
 import { colors } from "../constants/tui"
+import { createButtonState } from "../state/button"
 import { onLeftClick } from "../state/pointer"
 import type { ButtonProps, LineProps } from "../types/tui"
 
@@ -9,12 +10,13 @@ export function Line(props: LineProps) {
 }
 
 export function Button(props: ButtonProps) {
-  return <box backgroundColor={props.disabled ? colors.background : props.active ? colors.accent : colors.panel} height={1}
+  const state = createButtonState(props)
+
+  return <box backgroundColor={state.background()} height={1}
     width={props.width} paddingX={1} flexShrink={0} overflow="hidden"
-    onMouseDown={onLeftClick(() => {
-      if (!props.disabled) props.action()
-    }, true)}>
-    <Line color={props.active && !props.disabled ? colors.background : colors.muted}>{props.label}</Line>
+    onMouseOver={state.enter} onMouseOut={state.leave}
+    onMouseDown={onLeftClick(state.activate, true)}>
+    <Line color={state.foreground()}>{props.label}</Line>
   </box>
 }
 

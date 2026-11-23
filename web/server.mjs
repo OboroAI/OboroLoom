@@ -21,7 +21,7 @@ export async function startWeb({
   publicOrigin,
   users,
   catalog,
-  stateDirectory = join(homedir(), '.oboro-music'),
+  stateDirectory = join(homedir(), '.oboro-loom'),
   providerFile,
   devices = false,
   audio = true,
@@ -140,7 +140,7 @@ if (
 ) {
   const file = process.env.OBORO_WEB_USERS
   const web = await startWeb({
-    catalog: process.env.OBORO_MUSIC_CATALOG || process.argv[2],
+    catalog: process.env.OBORO_LOOM_CATALOG || process.argv[2],
     providerFile: process.env.OBORO_PROVIDERS_FILE,
     users: file ? JSON.parse(await readFile(file, 'utf8')) : undefined,
     host: process.env.OBORO_WEB_HOST,
@@ -150,7 +150,7 @@ if (
     audio: process.env.OBORO_WEB_AUDIO !== '0',
     devices: process.env.OBORO_WEB_DEVICES === '1',
   })
-  console.log('Oboro Music ·', web.origin)
+  console.log('Oboro Loom ·', web.origin)
   for (const signal of ['SIGINT', 'SIGTERM'])
     process.once(signal, () => void web.close())
 }

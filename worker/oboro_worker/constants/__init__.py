@@ -48,7 +48,7 @@ AUDIO_FORMATS = "wav,mp3,flac,ogg,aac,mov,matroska,webm,aiff,ape,wv,asf"
 # playlists, pathnames, or external container references.
 DECODER_INPUT_OPTIONS = ("-protocol_whitelist", "fd,pipe", "-format_whitelist", AUDIO_FORMATS)
 
-LOG = logging.getLogger("oboro-music")
+LOG = logging.getLogger("oboro-loom")
 
 TRANSLATOR = {
     "id": "Helsinki-NLP/opus-mt-ru-en",

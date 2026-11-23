@@ -57,7 +57,7 @@ export function requireOwner({ req, res, origin, users, pathname }) {
   if (owner) return owner
   res.setHeader(
     'WWW-Authenticate',
-    'Basic realm="Oboro Music", charset="UTF-8"',
+    'Basic realm="Oboro Loom", charset="UTF-8"',
   )
   throw fail(401, 'Sign in to your library')
 }

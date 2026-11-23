@@ -29,7 +29,7 @@ export function createPlayer(store, setup) {
   const request = (path, options) => api('/discovery' + path, options)
   const spotify = createSpotifyClient({
     request,
-    name: 'Oboro Music',
+    name: 'Oboro Loom',
     volume,
     onState: value => {
       spotifyState = value

@@ -34,7 +34,7 @@ export async function readSetting(name: string) {
 }
 
 async function replaceFile(path: string, content: string, mode?: number) {
-  const temporaryPath = join(dirname(path), `.oboro-music-${randomUUID()}.tmp`)
+  const temporaryPath = join(dirname(path), `.oboro-loom-${randomUUID()}.tmp`)
 
   try {
     await writeFile(temporaryPath, content, { flag: "wx", mode: 0o600 })

@@ -51,13 +51,13 @@ function migrate(db) {
 }
 
 export function openHistory(directory, owner) {
-  const root = ownerDirectory(directory ?? join(homedir(), '.oboro-music', 'history'), owner)
+  const root = ownerDirectory(directory ?? join(homedir(), '.oboro-loom', 'history'), owner)
   mkdirSync(root, { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(join(root, 'history.sqlite'))
   try {
     db.exec('PRAGMA busy_timeout=5000')
     const version = db.prepare('PRAGMA user_version').get().user_version
-    if (version > HISTORY_SCHEMA_VERSION) throw new Error('History belongs to a newer version of Oboro Music')
+    if (version > HISTORY_SCHEMA_VERSION) throw new Error('History belongs to a newer version of Oboro Loom')
     if (version < HISTORY_SCHEMA_VERSION) migrate(db)
     return db
   } catch (error) {

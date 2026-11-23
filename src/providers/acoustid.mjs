@@ -42,6 +42,9 @@ export function createAcoustId(config = {}, options = {}) {
     if (!config.enabled || !config.clientKey) throw new Error('AcoustID requires an application key')
     const { synthesizeDemo } = await import('../../examples/demo/generate.mjs')
     const sample = await localFingerprint(synthesizeDemo(), signal)
+    if (!sample?.fingerprint || sample.fingerprint.length > 65536 || !(sample.duration > 0)) {
+      throw new Error('fpcalc did not produce a usable audio fingerprint')
+    }
     await resolve(sample, signal)
     return 'AcoustID and local fpcalc connected'
   }

@@ -4,6 +4,14 @@ export function translate(text: string, language?: string): string {
   if (language !== "ru") return text
   const direct = russian[text] ?? onboardingRussian[text]
   if (direct) return direct
+  const diagnostic = /^([^:]+): (.+)$/.exec(text)
+  if (diagnostic && onboardingRussian[diagnostic[2]]) {
+    return `${diagnostic[1]}: ${onboardingRussian[diagnostic[2]]}`
+  }
+  if (text.startsWith("Required field · ")) {
+    const field = text.slice("Required field · ".length)
+    return `${onboardingRussian["Required field"]} · ${onboardingRussian[field] ?? field}`
+  }
   const depth = /^d Depth · (.+)$/.exec(text)
   if (depth) return `d Глубина · ${depth[1]}`
   const count = /^(\d+) (tracks?|matches?|candidates?)(.*)$/.exec(text)

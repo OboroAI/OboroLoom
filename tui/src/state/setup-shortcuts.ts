@@ -4,14 +4,6 @@ import type { Tab } from "../types/tui"
 
 export function handleSetupShortcut(tab: Tab, key: string, setup: ReturnType<typeof createDiscoverySetup>,
   openRuntime: () => void) {
-  if (tab === "Providers") {
-    if (key === "l") void setup.toggleProvider()
-    else if (key === "t") void setup.testProvider()
-    else return false
-
-    return true
-  }
-
   if (tab !== "Model") return false
 
   const model = modelChoices.find((choice) => choice.key === key)

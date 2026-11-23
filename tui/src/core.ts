@@ -12,7 +12,8 @@ import {
 import { optionalCatalogFields, requiredCatalogFields } from "./constants/catalog"
 import { createDiscovery } from "./discovery"
 import { loadDiscoverySettings, saveDiscoverySettings } from "./discovery-settings"
-import { errorMessage } from "./format"
+import { countLabel, errorMessage } from "./format"
+import { saveProviderPatch } from "./provider-settings"
 import type { CatalogEntry, CatalogSource, LoadedCatalog, MusicCore, MusicCoreApi, NewTrack } from "./types/core"
 import type { DiscoveryConfiguration } from "./types/discovery"
 
@@ -35,7 +36,7 @@ export async function loadMusicCore(catalogOption?: string): Promise<MusicCore> 
   const discovery = await loadDiscoverySettings()
   if (catalogOption !== undefined) return loadCatalog(resolve(catalogOption), "argument", discovery)
 
-  const environmentPath = process.env.OBORO_MUSIC_CATALOG
+  const environmentPath = process.env.OBORO_LOOM_CATALOG
   if (environmentPath !== undefined) return loadCatalog(resolve(environmentPath), "environment", discovery)
 
   let settingsError: string | undefined
@@ -133,8 +134,25 @@ async function buildMusicCore(loaded: LoadedCatalog, path: string, source: Catal
   const { tracks, library, catalog, error, hasAudio } = loaded
   const services = await createDiscovery(tracks, hasAudio, discovery.settings, path)
 
+  async function inspectCatalog(signal: AbortSignal) {
+    signal.throwIfAborted()
+    const current = await readCatalog(path, source)
+    signal.throwIfAborted()
+
+    return { catalog: current.catalog, count: current.library.length, error: current.error }
+  }
+
   return {
     catalog, path, source, error, settingsError, library, discovery, hasAudio, ...services,
+    inspectCatalog,
+    async checkProvider(id, signal, options) {
+      if (id !== "local") return services.checkProvider(id, signal, options)
+
+      const current = await inspectCatalog(signal)
+      if (current.catalog !== "ready") throw new Error(current.error ?? "No catalog yet")
+
+      return current.count ? countLabel(current.count, "track") : "Empty catalog"
+    },
     async import(sourcePath, signal) {
       const result = await importLibrary(resolveEnteredPath(sourcePath), path, { signal })
       const next = await loadCatalog(path, source, discovery, settingsError)
@@ -152,6 +170,11 @@ async function buildMusicCore(loaded: LoadedCatalog, path: string, source: Catal
       const next = await saveDiscoverySettings({ ...discovery.settings, ...patch })
 
       return buildMusicCore(loaded, path, source, next, settingsError)
+    },
+    async configureProvider(id, patch) {
+      await saveProviderPatch(discovery.settings, id, patch)
+
+      return buildMusicCore(loaded, path, source, discovery, settingsError)
     },
   }
 }

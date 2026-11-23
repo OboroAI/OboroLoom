@@ -1,14 +1,13 @@
 import { createCliRenderer } from "@opentui/core"
 import { render } from "@opentui/solid"
-import { For, Match, Show, Switch } from "solid-js"
-import { InfoPane } from "./components/InfoPane"
-import { ProvidersPane } from "./components/ProvidersPane"
-import { SearchPane } from "./components/SearchPane"
-import { SetupEditor } from "./components/SetupEditor"
-import { TabBar } from "./components/TabBar"
-import { TrackDetails } from "./components/TrackDetails"
-import { Button, Line } from "./components/controls"
-import { colors, shortcuts } from "./constants/tui"
+import { Show } from "solid-js"
+import { AppContent } from "./components/AppContent"
+import { AppFooter } from "./components/AppFooter"
+import { AppHeader } from "./components/AppHeader"
+import { NavigationOverlay } from "./components/NavigationOverlay"
+import { NavigationPanel } from "./components/NavigationPanel"
+import { ProviderModal } from "./components/ProviderModal"
+import { colors, layout } from "./constants/tui"
 import { createTuiState } from "./state/tui"
 import type { MusicCore } from "./types/core"
 import type { AppProps } from "./types/tui"
@@ -16,42 +15,24 @@ import type { AppProps } from "./types/tui"
 export function App(props: AppProps) {
   const state = createTuiState(props.core)
 
-  return <box width="100%" height="100%" backgroundColor={colors.background} flexDirection="column" overflow="hidden">
+  return <box width="100%" height="100%" backgroundColor={colors.modalBackdrop} flexDirection="column" overflow="hidden">
     <Show when={state.layout.fits()} fallback={<text fg={colors.muted}>Resize · q quit</text>}>
-      <box height={1} flexShrink={0} paddingX={1}>
-        <Line color={colors.accent}><strong>oboro music</strong></Line>
+      <box width="100%" flexGrow={1} minHeight={0} backgroundColor={colors.background}
+        opacity={state.providerModalOpen() ? layout.providerModalBackgroundOpacity : 1}>
+        <AppHeader state={state} />
+        <box flexDirection="row" flexGrow={1} minHeight={0}>
+          <Show when={state.navigation.docked()}>
+            <NavigationPanel state={state} />
+          </Show>
+          <box flexGrow={1} flexBasis={0} minWidth={0} overflow="hidden">
+            <AppContent state={state} />
+          </box>
+        </box>
+        <AppFooter state={state} />
       </box>
 
-      <TabBar state={state} />
-
-      <Switch>
-        <Match when={state.setupEditor.isOpen()}>
-          <SetupEditor t={state.t} editor={state.setupEditor} />
-        </Match>
-
-        <Match when={state.overlay() === "help"}>
-          <scrollbox flexGrow={1} minHeight={0} paddingX={1}>
-            <Line color={colors.accent}><strong>{state.t("Keyboard shortcuts")}</strong></Line>
-            <For each={shortcuts}>{([key, behavior]) =>
-              <text fg={colors.text}><strong>{key}</strong>{"  "}{state.t(behavior)}</text>
-            }</For>
-          </scrollbox>
-        </Match>
-
-        <Match when={state.overlay() === "track" && state.list.details()} keyed>
-          {(track) => <scrollbox flexGrow={1} minHeight={0} paddingX={1}><TrackDetails track={track} /></scrollbox>}
-        </Match>
-
-        <Match when={state.searchTab()}><SearchPane state={state} /></Match>
-        <Match when={state.tab() === "Providers"}><ProvidersPane state={state} /></Match>
-        <Match when={state.infoTab()} keyed>{(tab) => <InfoPane state={state} tab={tab} />}</Match>
-      </Switch>
-
-      <box flexDirection="row" height={1} flexShrink={0} backgroundColor={colors.panel} paddingLeft={1}>
-        <Line grow color={colors.muted}>{state.t(state.footerHint())}</Line>
-        <Button label={state.t(state.footerActionLabel())} action={state.footerAction} />
-        <Button label={state.t("q quit")} action={state.quit} />
-      </box>
+      <Show when={state.navigation.menuOpen()}><NavigationOverlay state={state} /></Show>
+      <Show when={state.providerModalOpen()}><ProviderModal state={state} /></Show>
     </Show>
   </box>
 }
@@ -61,6 +42,7 @@ export async function runTui(core: MusicCore) {
     screenMode: "alternate-screen",
     backgroundColor: colors.background,
     useMouse: true,
+    enableMouseMovement: true,
     consoleMode: "disabled",
     exitOnCtrlC: false,
   })

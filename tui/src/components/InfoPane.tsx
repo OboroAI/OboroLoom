@@ -2,7 +2,7 @@ import { Match, Show, Switch } from "solid-js"
 import { version } from "../../package.json"
 import { colors } from "../constants/tui"
 import type { InfoPaneProps } from "../types/tui"
-import { Button, Line } from "./controls"
+import { Button } from "./controls"
 import { MemoryPane } from "./MemoryPane"
 import { ModelPane } from "./ModelPane"
 
@@ -10,14 +10,13 @@ export function InfoPane({ state, tab }: InfoPaneProps) {
   const { info, layout } = state
 
   return <box flexGrow={1} minHeight={0} paddingX={1} paddingTop={layout.infoPadding()}>
-    <box height={1} flexShrink={0} flexDirection="row">
-      <Line color={colors.accent} grow><strong>{state.t(tab)}</strong></Line>
-      <Show when={tab === "Settings" && !state.reloading()}>
+    <Show when={tab === "Settings" && !state.reloading()}>
+      <box height={1} flexShrink={0} flexDirection="row">
         <Button label={state.t(layout.reloadLabel())} action={state.reloadCatalog} />
-      </Show>
-    </box>
+      </box>
+    </Show>
 
-    <Show when={tab === "Memory"} fallback={<scrollbox focusable focused flexGrow={1} minHeight={0}>
+    <Show when={tab === "Memory"} fallback={<scrollbox focusable focused={!state.navigation.menuOpen()} flexGrow={1} minHeight={0}>
       <Switch>
         <Match when={tab === "Model"}>
           <ModelPane state={state} />

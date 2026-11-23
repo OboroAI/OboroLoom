@@ -36,14 +36,6 @@ export const setupForms = {
       { key: "model", label: "Model", example: "metadata, clap, music-clap, mert, mert-mixed, muq, hybrid" },
     ],
   },
-  providers: {
-    title: "Connect provider configuration", action: "Connect",
-    fields: [{ key: "path", label: "Config JSON", example: "Personal provider file · blank to disconnect" }],
-  },
-  providerCheck: {
-    title: "Check provider", action: "Test connection",
-    fields: [{ key: "provider", label: "Provider", example: "lastfm, deezer, spotify, navidrome, openAudio" }],
-  },
   audio: {
     title: "Audio runtime",
     action: "Save runtime",

@@ -60,5 +60,5 @@ export function callbackPage(res, origin, error) {
     res.writeHead(error ? 400 : 200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
       Pragma: 'no-cache', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; base-uri 'none'; frame-ancestors 'none'` })
-    res.end(`<!doctype html><html lang="ru"><meta charset="utf-8"><title>Spotify</title><p>${error ? 'Не удалось подключить Spotify. Вернитесь в Oboro Music и повторите вход.' : 'Spotify подключён. Можно вернуться в Oboro Music.'}</p><script nonce="${nonce}">${script}</script></html>`)
+    res.end(`<!doctype html><html lang="ru"><meta charset="utf-8"><title>Spotify</title><p>${error ? 'Не удалось подключить Spotify. Вернитесь в Oboro Loom и повторите вход.' : 'Spotify подключён. Можно вернуться в Oboro Loom.'}</p><script nonce="${nonce}">${script}</script></html>`)
   }

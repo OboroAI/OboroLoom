@@ -37,6 +37,6 @@ async function main() {
 }
 
 try { await main() } catch (error) {
-  console.error(`oboro-music: ${errorMessage(error)}`)
+  console.error(`oboro-loom: ${errorMessage(error)}`)
   process.exitCode = 1
 }

@@ -1,3 +1,4 @@
+import type { KeyEvent } from "@opentui/core"
 import { useKeyboard } from "@opentui/solid"
 import { tabs } from "../constants/tui"
 import type { KeyboardActions } from "../types/tui"
@@ -26,87 +27,111 @@ function handleCatalogShortcut(name: string, actions: KeyboardActions) {
   }
 }
 
+function handleFocusKey(key: KeyEvent, actions: KeyboardActions) {
+  const editor = actions.setupEditor
+  if (editor.isOpen() && editor.focusedAction() && key.name === "return" && !key.ctrl && !key.meta && !key.super) {
+    key.preventDefault()
+    editor.submitFocused()
+    return true
+  }
+
+  if (key.name !== "tab") return false
+  key.preventDefault()
+  const offset = key.shift ? -1 : 1
+
+  if (editor.isOpen()) editor.cycleField(offset, actions.tab() === "Providers")
+  else actions.cycle(offset)
+
+  return true
+}
+
+function handleAppShortcut(key: KeyEvent, actions: KeyboardActions) {
+  const { name, sequence } = key
+
+  if (/^[1-6]$/.test(name)) actions.navigate(tabs[Number(name) - 1])
+  else if (name === "q") actions.quit()
+  else if (sequence === "?") actions.toggleHelp()
+  else if (sequence === "/") actions.focusSearch()
+  else if (sequence === "[") actions.navigation.toggle()
+  else if (name === "left" || name === "right") actions.cycle(name === "left" ? -1 : 1)
+  else return false
+
+  key.preventDefault()
+  return true
+}
+
+function handleMenuKey(key: KeyEvent, actions: KeyboardActions) {
+  key.preventDefault()
+  if (key.ctrl || key.meta || key.super) return
+
+  switch (key.name) {
+    case "up": case "k": actions.navigation.move(-1); break
+    case "down": case "j": actions.navigation.move(1); break
+    case "tab": actions.navigation.move(key.shift ? -1 : 1); break
+    case "left": case "right": actions.navigation.switchGroup(); break
+    case "return": actions.navigation.confirm(); break
+    default: handleAppShortcut(key, actions)
+  }
+}
+
+function handleInterrupt(key: KeyEvent, actions: KeyboardActions) {
+  if (key.ctrl && key.name === "c") actions.quit()
+  else if (key.name === "escape") actions.escape()
+  else return false
+
+  key.preventDefault()
+  return true
+}
+
+function handlesTextInput(key: KeyEvent, actions: KeyboardActions) {
+  return actions.setupEditor.isOpen() || actions.editing() || key.ctrl || key.meta || key.super
+}
+
+function handleScreenKey(key: KeyEvent, actions: KeyboardActions) {
+  if (actions.overlay()) return
+
+  if (handleCatalogShortcut(key.name, actions) || actions.setupShortcut(key.name)) {
+    key.preventDefault()
+    return
+  }
+
+  if (actions.searchTab()) handleTrackKey(key.name, actions)
+}
+
 export function useTuiKeyboard(actions: KeyboardActions) {
   useKeyboard((key) => {
-    const { name } = key
-
-    if (key.ctrl && name === "c") {
-      key.preventDefault()
-      actions.quit()
+    if (handleInterrupt(key, actions)) return
+    if (actions.navigation.menuOpen()) {
+      handleMenuKey(key, actions)
       return
     }
 
-    if (name === "escape") {
-      key.preventDefault()
-      actions.escape()
-      return
-    }
+    if (handleFocusKey(key, actions)) return
+    if (handlesTextInput(key, actions)) return
+    if (handleAppShortcut(key, actions)) return
 
-    if (name === "tab") {
-      key.preventDefault()
-      const offset = key.shift ? -1 : 1
-
-      if (actions.setupEditor.isOpen()) actions.setupEditor.cycleField(offset)
-      else actions.cycle(offset)
-
-      return
-    }
-
-    if (actions.setupEditor.isOpen() || actions.editing() || key.ctrl || key.meta || key.super) return
-
-    if (name === "q") {
-      actions.quit()
-      return
-    }
-
-    if (key.sequence === "?") {
-      actions.toggleHelp()
-      return
-    }
-
-    if (key.sequence === "/") {
-      key.preventDefault()
-      actions.focusSearch()
-      return
-    }
-
-    if (/^[1-6]$/.test(name)) {
-      actions.navigate(tabs[Number(name) - 1])
-      return
-    }
-
-    if (name === "left" || name === "right") {
-      key.preventDefault()
-      actions.cycle(name === "left" ? -1 : 1)
-      return
-    }
-
-    if (actions.overlay()) return
-
-    if (handleCatalogShortcut(name, actions) || actions.setupShortcut(name)) {
-      key.preventDefault()
-      return
-    }
-    if (!actions.searchTab()) return
-
-    switch (name) {
-      case "up":
-      case "k":
-        actions.move(-1)
-        break
-      case "down":
-      case "j":
-        actions.move(1)
-        break
-      case "pageup":
-        actions.move(-actions.pageSize())
-        break
-      case "pagedown":
-        actions.move(actions.pageSize())
-        break
-      case "return":
-        actions.openTrack()
-        break
-    }
+    handleScreenKey(key, actions)
   })
+}
+
+function handleTrackKey(name: string, actions: KeyboardActions) {
+  switch (name) {
+    case "up":
+    case "k":
+      actions.move(-1)
+      break
+    case "down":
+    case "j":
+      actions.move(1)
+      break
+    case "pageup":
+      actions.move(-actions.pageSize())
+      break
+    case "pagedown":
+      actions.move(actions.pageSize())
+      break
+    case "return":
+      actions.openTrack()
+      break
+  }
 }

@@ -25,7 +25,7 @@ export function createListenBrainz({
     enabled: !!enabled,
     status: () => ({
       id: 'listenbrainz', name: 'ListenBrainz', enabled: !!enabled,
-      configured: !!enabled, audio: false, role: 'candidate-discovery', authentication: 'none',
+      configured: true, audio: false, role: 'candidate-discovery', authentication: 'none',
     }),
 
     async search({ seed, genres = [], limit = 24, signal } = {}) {

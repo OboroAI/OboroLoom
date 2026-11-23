@@ -4,31 +4,40 @@ import * as coreApi from "../../src/index.mjs"
 import { createHistory } from "../../src/history.mjs"
 import { buildVectorIndex, createVectorIndex } from "../../src/library/vector-index.mjs"
 import { browseCollection } from "../../src/library/collection-browse.mjs"
-import { createProviderSuite, loadProviderConfig } from "../../src/providers/configuration.mjs"
+import { createProviderSuite } from "../../src/providers/configuration.mjs"
 import { findLocalSonicPath } from "../../src/providers/sonic-path.mjs"
 import { smartQueue } from "../../src/smart-queue.mjs"
 import { openLocalAnalyzer } from "./audio-setup"
 import { externalDiscoverySources } from "./constants/discovery"
 import { configDirectory } from "./catalog-files"
 import { audition } from "./playback"
+import { loadTuiProviderConfig, providerFormValues } from "./provider-settings"
 import { createSearchRunner } from "./search-runner"
 import type { LocalTracks, MusicCoreApi, Track } from "./types/core"
 import type { AcousticModel, DiscoverySettings, DiscoveryModel } from "./types/discovery"
-import type { CreateSuite, OpenHistory, ProviderConfig, QueueFunction, SonicPath } from "./types/integrations"
+import type { CreateSuite, OpenHistory, ProviderCheckOptions, ProviderConfig, ProviderEditorId, QueueFunction, SonicPath } from "./types/integrations"
 import type { LibraryKind, Search, SearchProgress } from "./types/search"
 
 const { combineProviders, createSearch } = coreApi as unknown as MusicCoreApi
 
 export async function createDiscovery(tracks: LocalTracks, hasAudio: boolean, settings: DiscoverySettings, path: string) {
   let config: ProviderConfig = {}
+  let raw: ProviderConfig = {}
   let providerError: string | undefined
+  const buildSuite = (current: ProviderConfig) =>
+    (createProviderSuite as unknown as CreateSuite)({ ...current, listenbrainz: settings.listenBrainz },
+      { readReferenceAudio: (seed, options) => tracks.readAudio(seed, options) })
+  let suite: ReturnType<CreateSuite>
+
   try {
-    config = await loadProviderConfig(settings.providerFile)
+    const loaded = await loadTuiProviderConfig(settings)
+    suite = buildSuite(loaded.config)
+    config = loaded.config
+    raw = loaded.raw
   } catch (cause) {
     providerError = cause instanceof Error ? cause.message : String(cause)
+    suite = buildSuite(config)
   }
-  const suite = (createProviderSuite as unknown as CreateSuite)({ ...config, listenbrainz: settings.listenBrainz },
-    { readReferenceAudio: (seed, options) => tracks.readAudio(seed, options) })
   const remote = config.navidrome?.enabled ? suite.navidrome : undefined
   const owner = createHash("sha256").update(path).digest("hex")
   const directory = join(configDirectory(), "index", owner)
@@ -111,7 +120,8 @@ export async function createDiscovery(tracks: LocalTracks, hasAudio: boolean, se
 
   return {
     providerError, providerStatus: status, hasExternalDiscovery, sonicPath, search, index, history, filter, queue, play,
-    checkProvider: (id: string, signal: AbortSignal) => suite.check(id, { signal }),
+    providerForm: (id: ProviderEditorId) => providerFormValues(raw, id),
+    checkProvider: (id: string, signal: AbortSignal, options?: ProviderCheckOptions) => suite.check(id, { ...options, signal }),
     enrich: (track: Track, signal: AbortSignal) => suite.enrich(track, { signal }),
     close: async () => { await Promise.all([...analyzers.values()].map(analyzer => analyzer.close())) },
   }

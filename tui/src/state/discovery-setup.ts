@@ -12,7 +12,6 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string>()
   const [job, setJob] = createSignal<SetupJob>()
-  const [providerMessage, setProviderMessage] = createSignal("")
   const [audioMessage, setAudioMessage] = createSignal("")
   const settings = () => core().discovery.settings
   const runtime = createMemo(() => audioRuntime(settings()))
@@ -25,23 +24,26 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
 
   onCleanup(() => job()?.controller.abort())
 
-  async function configure(patch: Partial<DiscoverySettings>) {
+  async function save(load: () => Promise<MusicCore>, report: (error?: string) => void = setError) {
     if (!canConfigure()) return
 
     setSaving(true)
-    setError(undefined)
+    report(undefined)
 
     try {
-      apply(await core().configure(patch))
-      if (patch.model) clearAudio()
+      apply(await load())
+      return true
     } catch (cause) {
-      setError(errorMessage(cause))
+      report(errorMessage(cause))
     } finally {
       setSaving(false)
     }
   }
 
-  const toggleProvider = () => configure({ listenBrainz: !settings().listenBrainz })
+  async function configure(patch: Partial<DiscoverySettings>) {
+    if (await save(() => core().configure(patch)) && patch.model) clearAudio()
+  }
+
   const selectModel = (model: DiscoveryModel) => {
     if (job()?.area === "Model") return
 
@@ -52,25 +54,25 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
     void configure({ depth: searchDepths[(index + 1) % searchDepths.length] })
   }
 
-  async function run(area: SetupArea, label: string, task: (signal: AbortSignal) => Promise<string>) {
+  async function run(area: SetupArea, label: string, task: (signal: AbortSignal) => Promise<string>,
+    report: (message: string) => void = setAudioMessage) {
     if (!canRunJob()) return
 
-    const setMessage = area === "Providers" ? setProviderMessage : setAudioMessage
     const controller = new AbortController()
     setJob({ area, controller })
-    setMessage(label)
+    report(label)
 
     try {
-      setMessage(await task(controller.signal))
+      const message = await task(controller.signal)
+      controller.signal.throwIfAborted()
+      report(message)
     } catch (cause) {
-      setMessage(controller.signal.aborted ? "Cancelled" : errorMessage(cause))
+      report(controller.signal.aborted ? "Cancelled" : errorMessage(cause))
     } finally {
       setJob(undefined)
     }
   }
 
-  const checkProvider = (id: string) => run("Providers", `Testing ${id}…`, signal => core().checkProvider(id, signal))
-  const testProvider = () => checkProvider("listenbrainz")
   const verifyModel = () => {
     const model = activeModel()
     if (model !== "metadata") {
@@ -96,13 +98,11 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
   }
 
   return {
-    saving, settings, configure, checkProvider, toggleProvider, testProvider, providerMessage, audioMessage, selectModel, cycleDepth,
+    saving, settings, configure, save, run, audioMessage, selectModel, cycleDepth,
     verifyModel, downloadWeights, downloadTranslator, activeModel, usesModel, modelLabel, cancel, clearAudio,
     error: () => error() ?? core().discovery.error,
     running: (area: SetupArea) => job()?.area === area,
-    onlineEnabled: () => settings().listenBrainz,
     canConfigure, canRunJob,
-    providerToggleLabel: () => settings().listenBrainz ? "Disable" : "Enable",
     waitingForAudio: () => usesModel() && !core().hasAudio,
     depthLabel: () => `d Depth · ${settings().depth}`,
     runtimeRows: createMemo(() => {

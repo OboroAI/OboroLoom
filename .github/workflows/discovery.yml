@@ -57,11 +57,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
         with:
-          name: oboro-music-source
+          name: oboro-loom-source
           path: dist/*.tar.gz
   container:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: docker build --target web -t oboro-music:web .
-      - run: docker run --rm oboro-music:web node -e "require('node:sqlite'); require('ws')"
+      - run: docker build --target web -t oboro-loom:web .
+      - run: docker run --rm oboro-loom:web node -e "require('node:sqlite'); require('ws')"

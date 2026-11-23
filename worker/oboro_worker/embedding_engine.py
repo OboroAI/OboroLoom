@@ -100,7 +100,7 @@ class EmbeddingEngine:
 
         return {
             "ok": True,
-            "service": "oboro-music-embeddings",
+            "service": "oboro-loom-embeddings",
             "version": 3,
             "device": self.config.device,
             "models": models,

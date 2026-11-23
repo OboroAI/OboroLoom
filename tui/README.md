@@ -1,4 +1,4 @@
-# Терминальный клиент Oboro Music
+# Терминальный клиент Oboro Loom
 
 Discovery ищет по описанию, записи или её фрагменту. Library ищет в своей медиатеке. Memory хранит результаты, параметры запуска и избранное между сессиями.
 
@@ -13,43 +13,43 @@ bun run dev
 
 Язык переключается кнопкой **Language / Язык** во вкладке **Settings / Настройки**. Там же можно выбрать **Demo library / Демо-медиатека** для трёх синтезированных записей, подключить JSON или импортировать музыкальную папку. Для полностью локального поиска отключите ListenBrainz во вкладке **Providers / Источники**. Поиск по метаданным работает без Python, аккаунта и ключей. Папочный импорт читает теги через `ffprobe`.
 
-Команды ниже используют имя `oboro-music`. В каталоге `tui/` его можно заменить на `bun src/cli.ts`. В macOS и Linux можно добавить исполняемый файл в свой PATH.
+Команды ниже используют имя `oboro-loom`. В каталоге `tui/` его можно заменить на `bun src/cli.ts`. В macOS и Linux можно добавить исполняемый файл в свой PATH.
 
 ```sh
 mkdir -p ~/.local/bin
-ln -s "$PWD/src/cli.ts" ~/.local/bin/oboro-music
-oboro-music --help
+ln -s "$PWD/src/cli.ts" ~/.local/bin/oboro-loom
+oboro-loom --help
 ```
 
 ## Библиотека и поиск
 
 ```sh
-oboro-music configure --language ru --listenbrainz off
-oboro-music demo
-oboro-music library --kind album --json
-oboro-music search ambient --json
-oboro-music search --track demo:tide --depth fast --json
+oboro-loom configure --language ru --listenbrainz off
+oboro-loom demo
+oboro-loom library --kind album --json
+oboro-loom search ambient --json
+oboro-loom search --track demo:tide --depth fast --json
 ```
 
 `demo` подключает каталог в личном профиле и возвращает его путь. Для собственной коллекции создайте отдельный каталог и укажите его в Settings или флагом `--catalog`.
 
 ```sh
-oboro-music import ~/Music --catalog ./collection.json
-oboro-music library "Архив" --kind artist --catalog ./collection.json
+oboro-loom import ~/Music --catalog ./collection.json
+oboro-loom library "Архив" --kind artist --catalog ./collection.json
 ```
 
-При импорте папки Oboro обновляет метаданные её файлов. Импорт JSON переносит записи исходного каталога в целевой и пересчитывает относительные пути. Для открытия готового JSON без записи в него используйте **Connect catalog** или `--catalog`. Порядок выбора при старте — `--catalog`, `OBORO_MUSIC_CATALOG`, сохранённый путь, затем каталог профиля. Старые JSON со строковыми `id`, `artist`, `title` поддерживаются. `duration` задаётся в секундах.
+При импорте папки Oboro обновляет метаданные её файлов. Импорт JSON переносит записи исходного каталога в целевой и пересчитывает относительные пути. Для открытия готового JSON без записи в него используйте **Connect catalog** или `--catalog`. Порядок выбора при старте — `--catalog`, `OBORO_LOOM_CATALOG`, сохранённый путь, затем каталог профиля. Старые JSON со строковыми `id`, `artist`, `title` поддерживаются. `duration` задаётся в секундах.
 
 Во вкладке **Модель** доступны Python, устройство, FFmpeg, ffprobe и папка весов. Сначала установите зависимости выбранного воркера по инструкции в корне проекта. Загрузка весов запускается явно. Для текстовых запросов на русском дополнительно подготовьте переводчик.
 
 ```sh
-oboro-music prepare clap
-oboro-music prepare translator
-oboro-music configure --model clap --device cpu
-oboro-music doctor
-oboro-music index --progress
-oboro-music search --track demo:tide --start 0:02 --end 0:07 --progress --json
-oboro-music search "просторный звук" --genre ambient --instrument piano --tempo slow --instrumental
+oboro-loom prepare clap
+oboro-loom prepare translator
+oboro-loom configure --model clap --device cpu
+oboro-loom doctor
+oboro-loom index --progress
+oboro-loom search --track demo:tide --start 0:02 --end 0:07 --progress --json
+oboro-loom search "просторный звук" --genre ambient --instrument piano --tempo slow --instrumental
 ```
 
 Начало и конец принимают секунды и ММ:СС. Длительность фрагмента — от 1 до 120 секунд в пределах записи. Параметр `--instrumental` использует классификацию проанализированного звука. Для метаданных будет показано сообщение о доступном режиме. Исходный запрос сохраняется в `request`, составленное описание и перевод доступны в `query`. Флаг `--progress` выводит стадии в stderr, а JSON остаётся в stdout.
@@ -61,13 +61,13 @@ MERT, MERT Mixed и Hybrid требуют аудиореференса. MuQ по
 `search --json` возвращает `searchId` и список записей с `id`. Подставьте эти значения для оценки или повтора запроса.
 
 ```sh
-oboro-music history --json
-oboro-music rate <search-id> <track-id> like
-oboro-music likes --json
-oboro-music replay <search-id>
-oboro-music rate <search-id> <track-id> remove
-oboro-music queue --track demo:tide --queued demo:relay --json
-oboro-music path demo:tide demo:relay --model clap --steps 1 --json
+oboro-loom history --json
+oboro-loom rate <search-id> <track-id> like
+oboro-loom likes --json
+oboro-loom replay <search-id>
+oboro-loom rate <search-id> <track-id> remove
+oboro-loom queue --track demo:tide --queued demo:relay --json
+oboro-loom path demo:tide demo:relay --model clap --steps 1 --json
 ```
 
 В **Memory / История** доступны просмотр избранного, воспроизведение, повтор с исходными параметрами и снятие оценки. Настройки **Hide seen**, **Hide known** и **External only** исключают виденное за последние 30 дней, отмеченное знакомым и собственную медиатеку соответственно. При отсутствии подходящих похожих записей очередь может продолжиться треками из библиотеки. Для локального Sonic Path сначала постройте индекс обоих треков одной и той же моделью. Для серверных записей нужен Navidrome с поддержкой `sonicSimilarity`.
@@ -76,7 +76,17 @@ oboro-music path demo:tide demo:relay --model clap --steps 1 --json
 
 ## Подключение источников
 
-ListenBrainz по умолчанию работает без ключа. Чтобы подключить дополнительные источники, сохраните их настройки в личном JSON. **Providers → Provider settings** подключает файл по пути. В CLI тот же файл задаёт `configure --providers-file <path>` или переменная окружения `OBORO_PROVIDERS_FILE`. Пример подключения Navidrome и встроенного манифеста разрешённого аудио:
+Во вкладке **Providers / Источники** кнопки **Enable / Disable** сразу включают и выключают источник, сохраняя его параметры. **Configure** открывает форму. Первая настройка завершается кнопкой **Save and enable / Сохранить и включить**; повторное сохранение не меняет включённость. В форме `Tab / Shift+Tab` переключают поля и кнопки, `Enter` выполняет выбранное действие (в поле — сохраняет), `Esc` закрывает форму без сохранения. ListenBrainz включён по умолчанию и работает без ключа. Для Deezer достаточно нажать **Enable**. В карточке **Local tracks** можно подключить каталог JSON или импортировать музыкальную папку.
+
+Кнопка **Enable / Disable** всегда первая среди действий источника. Метка **On / Off** показывает участие источника в работе приложения. Справа от **On / Off / Catalog** расположена точка: зелёная — доступность подтверждена, красная — не подтверждена, в том числе во время проверки, при ошибке, отсутствии настроек или пустом каталоге. Текст и время диагностики в карточках не отображаются. Доступность каталога не подтверждает доступность каждого аудиофайла. Карточки занимают не менее 50 колонок, если позволяет ширина терминала; между перенесёнными рядами кнопок остаётся пустая строка.
+
+**Test connection** всегда видна и позволяет проверить также выключенный настроенный сервис, не включая его в поиск. Без обязательных параметров кнопка неактивна. Во время проверки она меняется на **Cancel test**; клавиша `t` также запускает или отменяет проверку выбранной карточки. Сразу при запуске TUI автоматически проверяются ListenBrainz, Deezer, Open audio и локальный каталог, включая выключенные источники. Spotify, Last.fm, AcoustID и Navidrome требуют авторизации и при запуске не проверяются. После включения или сохранения параметров проверяется изменённый источник; после перезагрузки каталога повторяются стартовые проверки. Переключение вкладок не запускает проверки повторно, периодического опроса нет. Ошибка проверки не отменяет сохранённые настройки. Open audio проверяет манифест и загружает первую разрешённую аудиозапись; AcoustID проверяет локальный `fpcalc` и API. **Check catalog** перечитывает JSON, но не импортирует файлы и не запускает аудиоанализ.
+
+Last.fm использует API key, AcoustID — Client key и установленный `fpcalc`. Для ссылок Spotify введите Client ID, Client Secret и двухбуквенный код рынка. Для Navidrome введите URL сервера, имя пользователя, пароль и при необходимости ID музыкальной папки. Записи включённого Navidrome появляются в Library. Open audio использует встроенный манифест, если поле пути пустое. [Last.fm](https://www.last.fm/api/account/create) · [AcoustID](https://acoustid.org/applications) · [Spotify Dashboard](https://developer.spotify.com/dashboard)
+
+Карточки сохраняют изменения прямо в активный файл настроек. Его выбирает `configure --providers-file <path>`, затем переменная `OBORO_PROVIDERS_FILE`. По умолчанию TUI создаёт `providers.json` в каталоге профиля при первом изменении. Секреты вводятся с маской. Если оставить секретное поле пустым, сохранится прежнее значение. На macOS/Linux файл записывается с правами `0600`.
+
+Пример файла для Navidrome и встроенного манифеста Open audio:
 
 ```json
 {
@@ -91,22 +101,32 @@ ListenBrainz по умолчанию работает без ключа. Что�
 }
 ```
 
-Используйте URL и учётные данные своего сервера. `musicFolderId` ограничивает выбранную библиотеку. Для Last.fm укажите `lastfm.enabled` и `lastfm.apiKey`, для AcoustID — `acoustid.enabled`, `acoustid.clientKey` и установленный `fpcalc`. Для ссылок Spotify нужны `spotify.enabled`, `clientId`, `clientSecret` и `market`. Ключи хранятся в указанном вами личном файле. В macOS/Linux ограничьте его права командой `chmod 600`. Для отключения выставьте `enabled: false` и перечитайте настройки. [Last.fm](https://www.last.fm/api/account/create) · [AcoustID](https://acoustid.org/applications) · [Spotify Dashboard](https://developer.spotify.com/dashboard)
-
-Проверить соединение можно через **Providers → Check source** либо командой. При включённом Navidrome его записи доступны в Library вместе с локальными. Deezer предоставляет каталожные сведения и ссылку на виджет при доступе приложения.
+Подключение существующего файла и проверки через CLI:
 
 ```sh
-oboro-music configure --providers-file ./providers.json
-oboro-music provider open-audio
-oboro-music provider navidrome
-oboro-music details --track demo:tide --json
+oboro-loom configure --providers-file ./providers.json
+oboro-loom provider open-audio
+oboro-loom provider navidrome
+oboro-loom details --track demo:tide --json
 ```
+
+## Навигация
+
+Слева расположена одна панель со всеми разделами: **Music / Музыка** содержит Discovery, Library и Memory; **System / Система** — Providers, Model и Settings. Общая шапка объединяет название приложения и текущего раздела. Панель меню, содержимое и footer выровнены по одной сетке; отдельной полосы иконок нет.
+
+Клавиша **[**, кнопка **«** в шапке и кнопка **Menu** внизу сворачивают панель разделов. При размере от 112 колонок × 14 строк панель закреплена, если пользователь не скрыл её вручную. В меньшем окне кнопка **»** в шапке открывает все разделы поверх содержимого, между шапкой и footer. Выбор раздела, `Esc` или клик вне меню закрывают временную панель. В меню `↑↓` выбирают раздел, `←→` перемещают выбор в соседнюю группу, `Enter` открывает раздел. При недостатке высоты меню прокручивается вслед за выбором. Ручное сворачивание сохраняется при изменении размера окна в рамках текущего запуска.
+
+В footer остаются кнопки меню, справки/возврата и выхода без обозначений клавиш. Сочетания доступны в справке и продолжают работать.
+
+Ввод `[` в текстовом поле не переключает меню. Открытая форма Providers блокирует навигацию. Размеры карточек и панелей результатов учитывают оставшееся после боковой навигации место; модальные формы используют всё окно терминала.
 
 ## Клавиши
 
 | Где | Клавиши | Действие |
 | --- | --- | --- |
 | Везде | `1`–`6`, `Tab`, `Shift+Tab` | Переключить вкладку |
+| Вне текстового поля | `[` | Свернуть панель или открыть меню |
+| Меню навигации | `↑↓`, `←→`, `Enter`, `Esc` | Выбрать раздел, сменить группу, открыть, закрыть |
 | Поиск или медиатека | `/`, `Enter`, `↑↓` | Ввод, запуск, выбор результата |
 | Discovery | `o`, `x`, `r` | Параметры, отмена активного поиска, сброс результата |
 | Discovery | `l`, `d`, `n` | Нравится, не нравится, знакомое |
@@ -115,12 +135,13 @@ oboro-music details --track demo:tide --json
 | Запись | `p`, `e` | Слушать или открыть ссылку, получить сведения |
 | Memory | `↑↓`, `Enter`, `o` | Выбрать сохранённый запрос, повторить, открыть параметры |
 | Memory | `p`, `d`, `y` | Слушать избранное, снять оценку, запустить очередь |
-| Providers | `l`, `t` | Переключить и проверить ListenBrainz |
+| Providers | `↑↓`, `l`, `t`, `e` | Выбрать, переключить, проверить или настроить источник |
+| Local tracks в Providers | `e`, `i` | Подключить каталог или импортировать папку |
 | Model | `d`, `e`, `p`, `v`, `t` | Глубина, окружение, загрузка модели, проверка, переводчик |
 | Форма | `Tab`, `Shift+Tab`, `Enter`, `Esc` | Сменить поле, сохранить, закрыть |
 | Везде | `?`, `q`, `Ctrl+C` | Справка и выход |
 
-Переход между вкладками сохраняет активный поиск. Запуск другого поиска в Discovery отменяет предыдущий. Временные результаты Library ведутся отдельно. Настройки, история и данные индекса находятся в `$XDG_CONFIG_HOME/oboro-music` или `~/.config/oboro-music`. У каждого файла каталога своя история и индекс. При переносе профиля сохраните каталог и папку настроек.
+Переход между вкладками сохраняет активный поиск. Запуск другого поиска в Discovery отменяет предыдущий. Временные результаты Library ведутся отдельно. Настройки, история и данные индекса находятся в `$XDG_CONFIG_HOME/oboro-loom` или `~/.config/oboro-loom`. У каждого файла каталога своя история и индекс. При переносе профиля сохраните каталог и папку настроек.
 
 ## Проверка
 

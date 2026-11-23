@@ -31,7 +31,7 @@ if (values.help) {
     if (terminal && !(await stat(resolve(values.catalog))).isFile())
       throw Error('The selected catalog must be a file')
     const directory = terminal
-      ? join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'oboro-music', 'history')
+      ? join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'oboro-loom', 'history')
       : resolve(values.directory)
     const owner = terminal ? createHash('sha256').update(resolve(values.catalog)).digest('hex') : values.owner
     console.log(

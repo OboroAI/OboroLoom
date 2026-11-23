@@ -2,23 +2,28 @@ import { createHash, randomBytes } from 'node:crypto'
 import { MAX_AUDIO_BYTES } from '../constants/audio.mjs'
 import { apiUrl, createTransport } from './transport.mjs'
 
+export function subsonicServerUrl(value) {
+  const base = new URL(value)
+  const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname)
+  if (
+    base.username ||
+    base.password ||
+    base.search ||
+    base.hash ||
+    !(base.protocol === 'https:' || (loopback && base.protocol === 'http:'))
+  ) {
+    throw new Error('Use an HTTPS server URL or HTTP on loopback, and separate account credentials')
+  }
+  return base
+}
+
 export function createSubsonicClient(config, options) {
   const api = createTransport('Navidrome', options)
   function endpoint(name, params) {
     if (!config.enabled || !config.url || !config.username || !config.password) {
       throw new Error('Navidrome requires a server URL, username and password')
     }
-    const base = new URL(config.url)
-    const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname)
-    if (
-      base.username ||
-      base.password ||
-      base.search ||
-      base.hash ||
-      !(base.protocol === 'https:' || (loopback && base.protocol === 'http:'))
-    ) {
-      throw new Error('Use an HTTPS server URL or HTTP on loopback, and separate account credentials')
-    }
+    const base = subsonicServerUrl(config.url)
     const salt = randomBytes(12).toString('hex')
     const token = createHash('md5')
       .update(config.password + salt)
@@ -28,7 +33,7 @@ export function createSubsonicClient(config, options) {
       t: token,
       s: salt,
       v: '1.16.1',
-      c: 'oboro-music',
+      c: 'oboro-loom',
       f: 'json',
       ...params,
     })

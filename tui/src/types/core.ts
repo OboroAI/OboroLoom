@@ -1,4 +1,4 @@
-import type { Enrichment } from "./integrations"
+import type { Enrichment, ProviderCheckOptions, ProviderConfigId, ProviderEditorId, ProviderFormValues, ProviderPatch, SuiteProviderStatus } from "./integrations"
 import type { History, LibraryKind, Search, SearchProgress, SearchRequest } from "./search"
 import type {
   CandidateProvider, CandidateRequest, CandidateResponse, DiscoveryConfiguration,
@@ -30,6 +30,12 @@ export type NewTrack = Omit<CatalogEntry, "id">
 
 export type CatalogSource = "argument" | "environment" | "settings" | "default"
 export type CatalogState = "ready" | "missing" | "error"
+
+export interface CatalogInspection {
+  catalog: CatalogState
+  count: number
+  error?: string
+}
 
 export interface SearchResponse {
   query?: { text?: string; normalizedText?: string }
@@ -92,13 +98,16 @@ export interface MusicCore {
 
   importSummary?: {added: number; updated: number; removed: number; warnings: string[]}
   providerError?: string
-  providerStatus: {id: string; name: string; enabled: boolean; role?: string}[]
+  providerStatus: SuiteProviderStatus[]
+  providerForm(id: ProviderEditorId): ProviderFormValues
+  configureProvider(id: ProviderConfigId, patch: ProviderPatch): Promise<MusicCore>
   hasExternalDiscovery: boolean
   sonicPath(from: string, to: string, steps: number, model: DiscoveryModel, signal: AbortSignal): Promise<string[]>
   history: History
   import(source: string, signal?: AbortSignal): Promise<MusicCore>
   index(signal: AbortSignal, onProgress?: (event: SearchProgress) => void, model?: DiscoveryModel): Promise<unknown>
-  checkProvider(id: string, signal: AbortSignal): Promise<string>
+  checkProvider(id: string, signal: AbortSignal, options?: ProviderCheckOptions): Promise<string>
+  inspectCatalog(signal: AbortSignal): Promise<CatalogInspection>
   play(track: Track, signal: AbortSignal): Promise<string>
   enrich(track: Track, signal: AbortSignal): Promise<Enrichment>
   queue(reference: string, queued?: string[], limit?: number, signal?: AbortSignal): Promise<{track: Track; source: string; reason: string}[]>

@@ -5,11 +5,15 @@ import { testRender } from "@opentui/solid"
 import { loadMusicCore } from "../src/core"
 import { App } from "../src/tui"
 import { waitForUpdate, withCleanConfig } from "../test-support/app"
+import { waitForProviderIndicator } from "../test-support/providers"
+import { colors } from "../src/constants/tui"
 
 test("ListenBrainz starts enabled and can be verified, searched and disabled before connecting music", async () => {
   const recording = "00000000-0000-0000-0000-000000000001"
   async function fetchRecording(input: Parameters<typeof fetch>[0]) {
     const url = new URL(String(input))
+    if (url.hostname === "api.deezer.com") return Response.json({ data: [] })
+    if (url.origin !== "https://api.listenbrainz.org") throw new Error("Audio unavailable in test")
     expect(url.origin).toBe("https://api.listenbrainz.org")
 
     if (url.pathname.endsWith("/tags")) {
@@ -30,17 +34,20 @@ test("ListenBrainz starts enabled and can be verified, searched and disabled bef
   try {
     await withCleanConfig(async () => {
       const core = await loadMusicCore()
-      await using ui = await testRender(() => <App core={core} />, { width: 84, height: 16, useMouse: true })
+      await using ui = await testRender(() => <App core={core} />, { width: 136, height: 24, useMouse: true })
 
       ui.mockInput.pressKey("5")
-      const providers = await ui.waitForFrame((frame) => /ListenBrainz +On/.test(frame) && frame.includes("Test connection"))
-      expect(providers).toMatch(/│ ListenBrainz +On +│ +│ Local tracks +On +│/)
-      expect(requests).not.toHaveBeenCalled()
+      await waitForProviderIndicator(ui, "ListenBrainz", colors.success)
+      const providers = ui.captureCharFrame()
+      expect(providers).toMatch(/ListenBrainz +On.*Local tracks +Catalog/)
+      const listenBrainzCalls = () => requests.mock.calls.filter(([input]) => new URL(String(input)).hostname === "api.listenbrainz.org").length
+      expect(listenBrainzCalls()).toBe(2)
 
       const testRow = providers.split("\n").findIndex((line) => line.includes("Test connection"))
       const testColumn = providers.split("\n")[testRow].indexOf("Test connection")
       await ui.mockMouse.click(testColumn, testRow)
-      await waitForUpdate(ui, "Connected · 1 sample match")
+      await ui.waitFor(() => listenBrainzCalls() === 4)
+      await waitForProviderIndicator(ui, "ListenBrainz", colors.success)
       ui.mockInput.pressKey("1")
       await ui.waitForFrame((frame) => frame.includes('Try "ambient" or "jazz"'))
       ui.mockInput.pressKey("/")
@@ -72,8 +79,12 @@ test("ListenBrainz starts enabled and can be verified, searched and disabled bef
       ui.mockInput.pressKey("5")
       await ui.waitForFrame((frame) => /ListenBrainz +On/.test(frame))
       ui.mockInput.pressKey("l")
-      await waitForUpdate(ui, "Enable")
+      await waitForUpdate(ui, /ListenBrainz +Off/)
       expect((await loadMusicCore()).discovery.settings.listenBrainz).toBe(false)
+      ui.mockInput.pressKey("l")
+      await waitForUpdate(ui, /ListenBrainz +On/)
+      expect(ui.captureCharFrame()).not.toContain("Enable · ListenBrainz")
+      expect((await loadMusicCore()).discovery.settings.listenBrainz).toBe(true)
     })
   } finally {
     requests.mockRestore()

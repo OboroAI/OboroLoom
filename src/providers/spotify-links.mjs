@@ -46,7 +46,12 @@ export function createSpotifyLinks(config = {}, options) {
   }
   return {
     check: async signal => {
-      await token(signal)
+      access = undefined
+      const auth = await token(signal)
+      const url = apiUrl(SPOTIFY_SEARCH, '', { q: 'ambient', type: 'track', market: config.market, limit: 1 })
+      const data = await api.json(url, { signal, headers: { Authorization: `Bearer ${auth}` } })
+      if (!Array.isArray(data.tracks?.items)) throw new Error('Spotify search response is invalid')
+
       return 'Spotify catalog connected'
     },
     async link(track, signal) {

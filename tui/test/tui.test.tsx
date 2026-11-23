@@ -7,6 +7,8 @@ import { saveDiscoverySettings } from "../src/discovery-settings"
 import { App } from "../src/tui"
 import type { SearchResponse, Track } from "../src/types/core"
 import { withCleanConfig } from "../test-support/app"
+import { waitForProviderIndicator } from "../test-support/providers"
+import { colors } from "../src/constants/tui"
 
 const firstTrack = { id: "1", title: "Evening Radial", artist: "Aster", genre: "ambient", duration: 200 }
 const secondTrack = { id: "2", title: "Glass Skylight", artist: "Quarry", genre: "jazz" }
@@ -106,9 +108,12 @@ test("mouse navigation and the track list work in narrow and resized terminal wi
   await withCatalog(tracks, async (path) => {
     const core = await loadMusicCore(path)
     await using ui = await testRender(() => <App core={core} />, { width: 100, height: 16, useMouse: true })
+    await ui.flush()
+    await ui.mockMouse.click(1, 0)
     const start = await ui.waitForFrame((frame) => frame.includes("Library"))
+    const libraryRow = start.split("\n").findIndex(line => line.includes("Library"))
 
-    await ui.mockMouse.click(start.split("\n")[1].indexOf("Library") + 1, 1)
+    await ui.mockMouse.click(start.split("\n")[libraryRow].indexOf("Library"), libraryRow)
     await ui.waitForFrame((frame) => frame.includes("24 tracks") && frame.includes("Archive 07"))
 
     ui.resize(36, 12)
@@ -116,7 +121,7 @@ test("mouse navigation and the track list work in narrow and resized terminal wi
     const row = compact.split("\n").findIndex((line) => line.includes("Archive 01"))
     expect(row).toBeGreaterThan(0)
 
-    await ui.mockMouse.click(5, row)
+    await ui.mockMouse.click(compact.split("\n")[row].indexOf("Archive 01"), row)
     await ui.waitForFrame((frame) => frame.includes("Archive 01") && frame.includes("Genre"))
 
     ui.mockInput.pressEscape()
@@ -124,8 +129,8 @@ test("mouse navigation and the track list work in narrow and resized terminal wi
     await Bun.sleep(100)
     await ui.waitForFrame((frame) => frame.includes("24 tracks"))
 
-    await ui.mockMouse.scroll(5, row, "down")
-    await ui.mockMouse.scroll(5, row, "down")
+    await ui.mockMouse.scroll(10, row, "down")
+    await ui.mockMouse.scroll(10, row, "down")
     await ui.waitForFrame((frame) => frame.includes("Archive 07") && !frame.includes("Archive 00"))
 
     ui.mockInput.pressKey("6")
@@ -138,7 +143,7 @@ test("mouse navigation and the track list work in narrow and resized terminal wi
 test("information tabs reflect completed Discovery searches and the configured catalog", async () => {
   await withCatalog([firstTrack, secondTrack], async (path) => {
     const core = await loadMusicCore(path)
-    await using ui = await testRender(() => <App core={core} />, { width: 100, height: 18 })
+    await using ui = await testRender(() => <App core={core} />, { width: 106, height: 18 })
     ui.mockInput.pressKey("3")
     await ui.waitForFrame((frame) => frame.includes("Run a search in Discovery"))
 
@@ -155,14 +160,14 @@ test("information tabs reflect completed Discovery searches and the configured c
       && frame.includes("1 candidate") && frame.includes("Audio analyzed · 0"))
 
     ui.mockInput.pressKey("5")
-    await ui.waitForFrame((frame) => /Local tracks +On/.test(frame) && frame.includes("Used in last search · Local tracks"))
+    await ui.waitForFrame((frame) => /Local tracks +Catalog/.test(frame) && frame.includes("Used in last search · Local tracks"))
 
     ui.mockInput.pressKey("6")
     await ui.waitForFrame((frame) => frame.includes(path) && frame.includes("Source · --catalog") && frame.includes("TUI ·"))
 
     ui.resize(27, 8)
     const compact = await ui.waitForFrame((frame) => frame.includes("r Reload") && !frame.includes("TUI ·"))
-    expect(compact.split("\n")[1]).toContain("‹  Settings  ›")
+    expect(compact.split("\n")[0]).toMatch(/» +Settings/)
     ui.mockInput.pressKey("END")
     await ui.waitForFrame((frame) => frame.includes("Source · --catalog") && frame.includes("TUI ·"))
   })
@@ -171,7 +176,7 @@ test("information tabs reflect completed Discovery searches and the configured c
 test("catalog reload propagates disk errors and replaces tracks and search statistics after recovery", async () => {
   await withCatalog([firstTrack], async (path) => {
     const core = await loadMusicCore(path)
-    await using ui = await testRender(() => <App core={core} />, { width: 36, height: 14, useMouse: true })
+    await using ui = await testRender(() => <App core={core} />, { width: 42, height: 18, useMouse: true })
     await ui.waitForFrame((frame) => frame.includes("Search tracks"))
 
     ui.mockInput.pressKey("/")
@@ -187,10 +192,10 @@ test("catalog reload propagates disk errors and replaces tracks and search stati
     await ui.waitForFrame((frame) => frame.includes("invalid JSON"))
 
     ui.mockInput.pressKey("5")
-    await ui.waitForFrame((frame) => frame.includes("ListenBrainz") && frame.includes("Test connection"))
-    ui.mockInput.pressKey("END")
-    const providers = await ui.waitForFrame((frame) => /Local tracks +On/.test(frame))
-    expect(providers).not.toMatch(/Load error|invalid JSON/)
+    await ui.waitForFrame((frame) => /ListenBrainz +Off/.test(frame) && frame.includes("Enable"))
+    ui.mockInput.pressArrow("down")
+    await waitForProviderIndicator(ui, "Local tracks", colors.error)
+    expect(ui.captureCharFrame()).not.toMatch(/invalid JSON|Check failed/)
 
     ui.mockInput.pressKey("2")
     const emptyLibrary = await ui.waitForFrame((frame) => frame.includes("Filter library") && frame.includes("No tracks yet."))

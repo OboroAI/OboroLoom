@@ -1,24 +1,16 @@
 import { For, Show } from "solid-js"
 import { colors } from "../constants/tui"
-import { onLeftClick } from "../state/pointer"
-import type { SetupEditorProps } from "../types/tui"
+import type { SetupEditorProps, SetupFieldProps } from "../types/tui"
 import { Button, Line } from "./controls"
+import { SetupInput } from "./SetupInput"
 
 export function SetupEditor({ editor, t }: SetupEditorProps) {
   return <box flexGrow={1} minHeight={0} paddingX={1}>
     <Line color={colors.accent}><strong>{t(editor.form()?.title ?? "")}</strong></Line>
     <Show when={editor.hint()}>{message => <text fg={colors.muted}>{message()}</text>}</Show>
     <scrollbox ref={editor.setScrollbox} flexGrow={1} minHeight={0}>
-      <For each={editor.form()?.fields}>{({ key, label, example }) =>
-        <box id={key} height={1} flexDirection="row">
-          <Line width={12} color={editor.field() === key ? colors.accent : colors.muted}>{t(label)}</Line>
-          <input flexGrow={1} flexBasis={0} minWidth={1} focused={editor.field() === key && !editor.busy()}
-            value={editor.values[key] ?? ""} placeholder={t(example)}
-            textColor={colors.text} focusedTextColor={colors.text} placeholderColor={colors.muted}
-            backgroundColor={colors.panel} focusedBackgroundColor={colors.panel} cursorColor={colors.accent}
-            onMouseDown={onLeftClick(() => editor.focusField(key))}
-            onInput={(value) => editor.setValue(key, value)} onSubmit={editor.submit} />
-        </box>
+      <For each={editor.form()?.fields}>{(field) =>
+        <SetupField field={field} editor={editor} t={t} />
       }</For>
     </scrollbox>
     <box flexShrink={0}>
@@ -30,4 +22,13 @@ export function SetupEditor({ editor, t }: SetupEditorProps) {
       </box>
     </box>
   </box>
+}
+
+function SetupField({ field, editor, t }: SetupFieldProps) {
+  return (
+    <box id={field.key} height={1} flexDirection="row">
+      <Line width={12} color={editor.field() === field.key ? colors.accent : colors.muted}>{t(field.label)}</Line>
+      <SetupInput field={field} editor={editor} t={t} />
+    </box>
+  )
 }

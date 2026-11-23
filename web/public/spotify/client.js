@@ -17,7 +17,7 @@ export function createSpotifyClient({
   onEnd = () => {},
   onError = () => {},
   onBeforePlay = () => {},
-  name = 'Oboro Music',
+  name = 'Oboro Loom',
   volume = 1,
   windowObject = window,
   documentObject = document,

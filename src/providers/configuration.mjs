@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { createAcoustId } from './acoustid.mjs'
 import { boundedLimit, interleave, providerStatus } from './candidates.mjs'
+import { checkProviderConnection } from './check.mjs'
 import { createDeezer } from './deezer.mjs'
 import { createEnrichment } from './enrichment.mjs'
 import { createDiscoveryProviders } from './index.mjs'
@@ -14,6 +15,10 @@ import { createSpotifyLinks } from './spotify-links.mjs'
 
 export async function loadProviderConfig(path = process.env.OBORO_PROVIDERS_FILE) {
   if (!path) return {}
+  return resolveProviderConfig(await readProviderConfig(path), path)
+}
+
+export async function readProviderConfig(path) {
   const text = await readFile(path, 'utf8')
   let config
   try {
@@ -23,9 +28,16 @@ export async function loadProviderConfig(path = process.env.OBORO_PROVIDERS_FILE
   }
   if (!config || typeof config !== 'object' || Array.isArray(config))
     throw new Error('Provider configuration must be a JSON object')
-  if (typeof config.openAudio?.manifest === 'string')
-    config.openAudio.manifest = resolve(dirname(path), config.openAudio.manifest)
   return config
+}
+
+export function resolveProviderConfig(config, path) {
+  if (typeof config.openAudio?.manifest !== 'string' || !config.openAudio.manifest) return config
+
+  return {
+    ...config,
+    openAudio: { ...config.openAudio, manifest: resolve(dirname(path), config.openAudio.manifest) },
+  }
 }
 
 export function createProviderSuite(config = {}, options = {}) {
@@ -51,12 +63,6 @@ export function createProviderSuite(config = {}, options = {}) {
     {
       status: listenbrainz.status(),
       ...lb,
-      check: async signal => {
-        const value = await lb.search({ query: 'ambient', limit: 1, signal })
-        if (!value.tracks.length)
-          throw new Error(value.warnings.join(' · ') || 'ListenBrainz returned no probe results')
-        return `Connected · ${value.tracks.length} sample match${value.tracks.length === 1 ? '' : 'es'}`
-      },
     },
     {
       status: providerStatus(
@@ -85,7 +91,7 @@ export function createProviderSuite(config = {}, options = {}) {
         'deezer',
         'Deezer',
         config.deezer,
-        config.deezer?.enabled,
+        true,
         'metadata-widget',
         'approved-access',
       ),
@@ -96,7 +102,9 @@ export function createProviderSuite(config = {}, options = {}) {
         'spotify',
         'Spotify',
         config.spotify,
-        config.spotify?.clientId && config.spotify?.clientSecret && config.spotify?.market,
+        config.spotify?.clientId &&
+          config.spotify?.clientSecret &&
+          /^[A-Z]{2}$/.test(config.spotify?.market || ''),
         'catalog-links',
         'client-credentials',
       ),
@@ -170,14 +178,15 @@ export function createProviderSuite(config = {}, options = {}) {
     }),
     navidrome: config.navidrome?.enabled ? navidrome : undefined,
     status: () => list.map(provider => ({ ...provider.status })),
-    async check(id, { signal } = {}) {
+    async check(id, { signal, allowDisabled = false } = {}) {
       const provider = list.find(
         value => value.status.id === id || (id === 'openAudio' && value.status.id === 'open-audio'),
       )
-      if (!provider?.status.enabled) throw new Error('Provider is disabled')
+      if (!provider) throw new Error('Unknown provider')
+      if (!provider.status.enabled && !allowDisabled) throw new Error('Provider is disabled')
       if (!provider.status.configured)
         throw new Error(`${provider.status.name} credentials or settings are incomplete`)
-      return provider.check(signal)
+      return checkProviderConnection(provider.status.id, config, options, signal)
     },
   }
 }

@@ -71,7 +71,7 @@ def build(root: Path, directory: Path) -> Path:
     version = json.loads((root / "tui/package.json").read_text())["version"]
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?", version):
         raise ValueError("Invalid TUI release version")
-    prefix = f"oboro-music-{version}"
+    prefix = f"oboro-loom-{version}"
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / f"{prefix}.tar.gz"
     private_path = re.compile(

@@ -13,7 +13,7 @@ const exec = promisify(execFile)
 const profile = await mkdtemp(join(tmpdir(), 'oboro-fresh-profile-'))
 const cli = fileURLToPath(new URL('../tui/src/cli.ts', import.meta.url))
 const env = { ...process.env, XDG_CONFIG_HOME: join(profile, 'config'), XDG_CACHE_HOME: join(profile, 'cache'),
-  OBORO_PROVIDERS_FILE:'', OBORO_MUSIC_CATALOG: join(profile, 'library', 'catalog.json') }
+  OBORO_PROVIDERS_FILE:'', OBORO_LOOM_CATALOG: join(profile, 'library', 'catalog.json') }
 async function run(...args) {
   const { stdout } = await exec('bun', [cli, ...args, '--json'], { env, cwd: profile, timeout: 60000 })
   return JSON.parse(stdout)

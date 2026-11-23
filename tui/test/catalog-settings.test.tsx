@@ -1,32 +1,48 @@
-import { expect, test } from "bun:test"
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test"
 import { join } from "node:path"
 import { testRender } from "@opentui/solid"
 import { defaultDiscoverySettings } from "../src/constants/discovery"
+import { navigationLayout } from "../src/constants/navigation"
 import { loadMusicCore } from "../src/core"
 import { saveDiscoverySettings } from "../src/discovery-settings"
 import { App } from "../src/tui"
 import { waitForUpdate, withCleanConfig } from "../test-support/app"
+
+let requests: ReturnType<typeof spyOn<typeof globalThis, "fetch">>
+
+beforeEach(() => {
+  requests = spyOn(globalThis, "fetch").mockImplementation(Object.assign(async (input: Parameters<typeof fetch>[0]) => {
+    expect(new URL(String(input)).hostname).toBe("api.listenbrainz.org")
+    return Response.json([])
+  }, { preconnect: fetch.preconnect }))
+})
+afterEach(() => requests.mockRestore())
 
 test("first run exposes every tab and can create a local catalog from Library", async () => {
   await withCleanConfig(async (directory) => {
     const core = await loadMusicCore()
     expect(core.catalog).toBe("missing")
 
-    await using ui = await testRender(() => <App core={core} />, { width: 100, height: 18 })
+    await using ui = await testRender(() => <App core={core} />, { width: 136, height: 18 })
     const discovery = await ui.waitForFrame((frame) => frame.includes('Try "ambient" or "jazz" with ListenBrainz.'))
-    expect(discovery).toContain("oboro music")
+    expect(discovery).toContain("oboro loom")
     expect(discovery).not.toContain("File missing")
     expect(discovery).not.toContain("Connect catalog")
-    expect(discovery.split("\n")[1]).toContain("Discovery  Library  Memory  Model  Providers  Settings")
+    expect(discovery).toContain("▸ Discovery")
+    expect(discovery).toContain("Library")
+    expect(discovery).toContain("Memory")
 
     ui.mockInput.pressKey("3")
     await ui.waitForFrame((frame) => frame.includes("Saved searches"))
     ui.mockInput.pressKey("4")
     await ui.waitForFrame((frame) => frame.includes("Mode · Catalog metadata"))
     ui.mockInput.pressKey("5")
-    const providers = await ui.waitForFrame((frame) => /ListenBrainz +On/.test(frame) && /Local tracks +On/.test(frame))
-    expect(providers).toMatch(/^ Providers +$/m)
-    expect(providers).not.toMatch(/No catalog yet|No login|Catalog settings/)
+    await waitForUpdate(ui, /Local tracks +Catalog +●/)
+    const providers = await ui.waitForFrame((frame) => /ListenBrainz +On/.test(frame) && /Local tracks +Catalog/.test(frame))
+    expect(providers.split("\n")[0]).toContain("Providers")
+    expect(providers).toContain("▸ Providers")
+    expect(providers).not.toContain("No catalog yet")
+    expect(providers).not.toMatch(/No login|Catalog settings/)
 
     ui.mockInput.pressKey("6")
     await ui.waitForFrame((frame) => frame.includes("Catalog · No catalog yet")
@@ -57,7 +73,7 @@ test("first run exposes every tab and can create a local catalog from Library", 
     ui.resize(100, 18)
     await ui.waitForFrame((frame) => frame.includes("1 track") && frame.includes("First Recording"))
 
-    const saved = await Bun.file(join(directory, "oboro-music", "catalog.json")).json()
+    const saved = await Bun.file(join(directory, "oboro-loom", "catalog.json")).json()
     expect(saved).toMatchObject([{ title: "First Recording", artist: "Signal Quartet", genre: "Jazz" }])
 
     const reopened = await loadMusicCore()
@@ -72,7 +88,7 @@ test("offline Discovery shows a direct catalog action and keeps setup links out 
     const core = await loadMusicCore()
     await using ui = await testRender(() => <App core={core} />, { width: 150, height: 24, useMouse: true })
     const frame = await ui.waitForFrame(frame => frame.includes("Connect catalog"))
-    const body = frame.split("\n").slice(3, -2).join("\n")
+    const body = frame.split("\n").slice(3, -2).map(line => line.slice(navigationLayout.panelWidth)).join("\n")
     expect(body).toMatch(/Search tracks +Search ↵ +o Options/)
     expect(body).not.toMatch(/Русский|Language|Settings|Providers|Track details/)
     expect(body).toContain("No catalog yet.")
