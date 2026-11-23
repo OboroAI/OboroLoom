@@ -25,7 +25,7 @@ test("first run exposes every tab and can create a local catalog from Library", 
 
     await using ui = await testRender(() => <App core={core} />, { width: 136, height: 18 })
     const discovery = await ui.waitForFrame((frame) => frame.includes('Try "ambient" or "jazz" with ListenBrainz.'))
-    expect(discovery).toContain("oboro loom")
+    expect(discovery).toContain("Oboro Loom")
     expect(discovery).not.toContain("File missing")
     expect(discovery).not.toContain("Connect catalog")
     expect(discovery).toContain("▸ Discovery")

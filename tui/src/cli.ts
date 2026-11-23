@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util"
-import { version } from "../package.json"
+import { version } from "./constants/app"
 import { cliOptions, commands, help } from "./constants/cli"
 import { errorMessage } from "./format"
 

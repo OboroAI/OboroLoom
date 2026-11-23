@@ -1,5 +1,5 @@
 import { Match, Show, Switch } from "solid-js"
-import { version } from "../../package.json"
+import { version } from "../constants/app"
 import { colors } from "../constants/tui"
 import type { InfoPaneProps } from "../types/tui"
 import { Button } from "./controls"

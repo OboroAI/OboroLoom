@@ -106,3 +106,50 @@ test("Russian provider forms keep save and cancel visible in a small terminal", 
     expect(ui.captureCharFrame()).toContain("Выкл")
   })
 })
+
+test("Provider field edges keep the cursor visible and accept typing", async () => {
+  await withCleanConfig(async () => {
+    const loaded = await loadMusicCore()
+    const core = { ...loaded, checkProvider: async () => "Connected" }
+    await using ui = await testRender(() => <App core={core} />, { width: 164, height: 40, useMouse: true })
+    ui.mockInput.pressKey("5")
+    ui.mockInput.pressArrow("down")
+    ui.mockInput.pressArrow("down")
+    ui.mockInput.pressKey("e")
+    await waitForUpdate(ui, "Paste the app Client ID")
+
+    const lines = ui.captureCharFrame().split("\n")
+    const row = lines.findIndex(line => line.includes("Paste the app Client ID"))
+    const column = lines[row].indexOf("Paste the app Client ID")
+    const secretRow = lines.findIndex(line => line.includes("Paste the app Client Secret"))
+
+    for (const targetRow of [row - 1, row + 1, row]) {
+      await ui.mockMouse.click(column - 1, targetRow)
+      await ui.flush()
+      expect(ui.renderer.getCursorState().visible).toBe(true)
+      await ui.mockInput.typeText("edge")
+      await waitForUpdate(ui, "edge")
+      ui.mockInput.pressKey("u", { ctrl: true })
+      await waitForUpdate(ui, "Paste the app Client ID")
+    }
+
+    await ui.mockMouse.click(column, secretRow - 1)
+    await ui.flush()
+    expect(ui.renderer.getCursorState().visible).toBe(true)
+    await ui.mockInput.typeText("secret-edge")
+    await waitForUpdate(ui, "secret-edge")
+    expect(ui.captureCharFrame().split("\n")[secretRow]).toContain("secret-edge")
+
+    await ui.mockMouse.click(column, secretRow - 2)
+    await ui.mockMouse.click(column, secretRow + 1)
+    await ui.flush()
+    expect(ui.renderer.getCursorState().visible).toBe(true)
+    await ui.mockInput.typeText("-restored")
+    await waitForUpdate(ui, "secret-edge-restored")
+    expect(ui.captureCharFrame().split("\n")[secretRow]).toContain("secret-edge-restored")
+
+    await ui.mockMouse.click(column + 6, secretRow)
+    await ui.mockInput.typeText("!")
+    await waitForUpdate(ui, "secret!-edge-restored")
+  })
+})

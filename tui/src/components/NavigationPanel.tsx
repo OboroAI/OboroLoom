@@ -1,4 +1,4 @@
-import { For } from "solid-js"
+import { For, Show } from "solid-js"
 import { navigationGroups, navigationLayout, navigationSymbols } from "../constants/navigation"
 import { colors } from "../constants/tui"
 import type { NavigationPanelProps } from "../types/navigation"
@@ -21,11 +21,13 @@ export function NavigationPanel(props: NavigationPanelProps) {
             <Line color={colors.muted}>{state.t(group.label)}</Line>
           </box>
           <For each={group.tabs}>{tab =>
-            <box id={`navigation-${tab}`} height={1} flexShrink={0}>
-              <ShellButton label={`${state.tab() === tab ? navigationSymbols.selected : " "} ${state.t(tab)}`}
-                active={props.floating ? state.navigation.highlighted() === tab : state.tab() === tab}
-                disabled={state.navigation.blocked()} action={() => state.navigation.selectTab(tab)} />
-            </box>
+            <Show when={props.floating || tab !== "Settings"}>
+              <box id={`navigation-${tab}`} height={1} flexShrink={0}>
+                <ShellButton label={`${state.tab() === tab ? navigationSymbols.selected : " "} ${state.t(tab)}`}
+                  active={props.floating ? state.navigation.highlighted() === tab : state.tab() === tab}
+                  disabled={state.navigation.blocked()} action={() => state.navigation.selectTab(tab)} />
+              </box>
+            </Show>
           }</For>
         </box>
       }</For>

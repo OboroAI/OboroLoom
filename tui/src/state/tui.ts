@@ -221,7 +221,7 @@ export function createTuiState(initialCore: MusicCore) {
   })
   const providerModalOpen = () => tab() === "Providers" && setupEditor.isOpen()
   const footer = createFooterState({
-    t,
+    t, width: navigation.width,
     back: () => Boolean(setupEditor.isOpen() || overlay() || navigation.menuOpen() || editing()),
   })
   const providerSetupFields = () => setupEditor.form()?.fields ?? []

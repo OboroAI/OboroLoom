@@ -1,3 +1,5 @@
+import { appTitle } from "./app"
+
 export const navigationGroups = [
   { id: "music", label: "Music", tabs: ["Discovery", "Library", "Memory"] },
   { id: "system", label: "System", tabs: ["Providers", "Model", "Settings"] },
@@ -8,7 +10,8 @@ export const navigationTabs = navigationGroups.flatMap(group => group.tabs)
 export const navigationLayout = {
   expandedWidth: 112,
   expandedHeight: 14,
-  panelWidth: 24,
+  // Reserve the left padding, gap, collapse button and right border around the title.
+  panelWidth: Math.max(24, appTitle.length + 6),
   sectionGap: 1,
   contentPadding: 1,
   separatorHeight: 12,

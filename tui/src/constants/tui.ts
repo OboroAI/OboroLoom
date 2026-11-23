@@ -20,6 +20,7 @@ export const scrollStep = 3
 export const layout = {
   minWidth: 22,
   minHeight: 8,
+  footerActionsPadding: 6,
 
   trackDetailsWidth: 92,
   trackDetailsHeight: 13,

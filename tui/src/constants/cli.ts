@@ -1,4 +1,4 @@
-import { version } from "../../package.json"
+import { version } from "./app"
 
 export const commands = ["tui", "search", "status", "library", "import", "demo", "index", "history", "likes", "rate", "replay",
   "queue", "path", "provider", "details", "configure", "doctor", "prepare"]
