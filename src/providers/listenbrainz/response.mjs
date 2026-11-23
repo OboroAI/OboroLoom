@@ -1,4 +1,7 @@
-import { LISTENBRAINZ_MAX_RESPONSE_BYTES, LISTENBRAINZ_ORIGIN } from '../../constants/catalog.mjs'
+import {
+  LISTENBRAINZ_MAX_RESPONSE_BYTES,
+  LISTENBRAINZ_ORIGIN,
+} from '../../constants/catalog.mjs'
 import { readResponseText } from '../../response-body.mjs'
 
 export function problem(message) {
@@ -10,11 +13,17 @@ export function warning(error, fallback) {
 }
 
 export function createRequest({ fetchImpl, timeoutMs, userAgent }) {
-  return async function request(path, params, signal, origin = LISTENBRAINZ_ORIGIN) {
+  return async function request(
+    path,
+    params,
+    signal,
+    origin = LISTENBRAINZ_ORIGIN,
+  ) {
     signal?.throwIfAborted()
 
     const url = new URL(path, origin)
-    for (const [name, value] of Object.entries(params)) url.searchParams.set(name, String(value))
+    for (const [name, value] of Object.entries(params))
+      url.searchParams.set(name, String(value))
 
     let response
     try {
@@ -26,7 +35,9 @@ export function createRequest({ fetchImpl, timeoutMs, userAgent }) {
       })
     } catch {
       signal?.throwIfAborted()
-      throw problem('ListenBrainz: запрос не выполнен вовремя или сеть недоступна.')
+      throw problem(
+        'ListenBrainz: запрос не выполнен вовремя или сеть недоступна.',
+      )
     }
 
     if (!response.ok) {
@@ -35,13 +46,21 @@ export function createRequest({ fetchImpl, timeoutMs, userAgent }) {
     }
     if (!response.body) throw problem('ListenBrainz вернул пустой ответ.')
 
-    const tooLarge = () => problem('ListenBrainz: ответ превышает допустимый размер.')
-    if (Number(response.headers.get('content-length')) > LISTENBRAINZ_MAX_RESPONSE_BYTES) {
+    const tooLarge = () =>
+      problem('ListenBrainz: ответ превышает допустимый размер.')
+    if (
+      Number(response.headers.get('content-length')) >
+      LISTENBRAINZ_MAX_RESPONSE_BYTES
+    ) {
       await response.body.cancel().catch(() => {})
       throw tooLarge()
     }
 
-    const text = await readResponseText(response.body, LISTENBRAINZ_MAX_RESPONSE_BYTES, tooLarge)
+    const text = await readResponseText(
+      response.body,
+      LISTENBRAINZ_MAX_RESPONSE_BYTES,
+      tooLarge,
+    )
     try {
       return JSON.parse(text)
     } catch {

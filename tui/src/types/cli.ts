@@ -1,7 +1,14 @@
 import type { cliOptions } from "../constants/cli"
 
-export type CliValues = { [K in keyof typeof cliOptions]?: typeof cliOptions[K] extends {multiple: true}
-  ? string[] : typeof cliOptions[K] extends {type: "boolean"} ? boolean : string }
+export type CliValues = {
+  [K in keyof typeof cliOptions]?: (typeof cliOptions)[K] extends {
+    multiple: true
+  }
+    ? string[]
+    : (typeof cliOptions)[K] extends { type: "boolean" }
+      ? boolean
+      : string
+}
 
 export interface CommandContext {
   args: string[]

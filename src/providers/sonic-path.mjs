@@ -11,10 +11,14 @@ function nearestUnused(available, path, direction) {
       max = score
     }
   }
+
   return best
 }
 
-export function findLocalSonicPath(entries, { fromId, toId, steps = 4, signal } = {}) {
+export function findLocalSonicPath(
+  entries,
+  { fromId, toId, steps = 4, signal } = {},
+) {
   if (!Number.isInteger(steps) || steps < 0 || steps > 64)
     throw new Error('Sonic Path accepts 0–64 intermediate tracks')
   const origin = entries.find(row => row.id === fromId)
@@ -27,11 +31,14 @@ export function findLocalSonicPath(entries, { fromId, toId, steps = 4, signal } 
     if (!norm) throw new Error('Empty indexed vector')
     return vector.map(v => v / norm)
   }
+
   const start = normalize(origin.embedding)
   const target = normalize(end.embedding)
-  if (start.length !== target.length) throw new Error('Incompatible indexed vectors')
+  if (start.length !== target.length)
+    throw new Error('Incompatible indexed vectors')
   const available = entries.filter(
-    row => row.version === origin.version && row.id !== fromId && row.id !== toId,
+    row =>
+      row.version === origin.version && row.id !== fromId && row.id !== toId,
   )
   const count = Math.min(steps, available.length)
   const path = [fromId]
@@ -43,5 +50,6 @@ export function findLocalSonicPath(entries, { fromId, toId, steps = 4, signal } 
     const best = nearestUnused(available, path, direction)
     if (best) path.push(best)
   }
+
   return [...path, toId]
 }

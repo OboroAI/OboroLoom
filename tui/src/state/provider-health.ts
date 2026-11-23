@@ -5,11 +5,13 @@ import type { MusicCore } from "../types/core"
 import type { ProviderCardId, ProviderHealth } from "../types/integrations"
 
 export function createProviderHealth(core: Accessor<MusicCore>) {
-  const [results, setResults] = createSignal<Partial<Record<ProviderCardId, ProviderHealth>>>({})
+  const [results, setResults] = createSignal<
+    Partial<Record<ProviderCardId, ProviderHealth>>
+  >({})
   const requests = new Map<ProviderCardId, AbortController>()
 
   function report(id: ProviderCardId, result: ProviderHealth) {
-    setResults(previous => ({ ...previous, [id]: result }))
+    setResults((previous) => ({ ...previous, [id]: result }))
   }
 
   function cancel(id: ProviderCardId) {
@@ -36,9 +38,14 @@ export function createProviderHealth(core: Accessor<MusicCore>) {
 
   onCleanup(reset)
 
-  async function inspect(id: ProviderCardId, signal: AbortSignal): Promise<ProviderHealth> {
+  async function inspect(
+    id: ProviderCardId,
+    signal: AbortSignal,
+  ): Promise<ProviderHealth> {
     if (id !== "local") {
-      const message = await core().checkProvider(id, signal, { allowDisabled: true })
+      const message = await core().checkProvider(id, signal, {
+        allowDisabled: true,
+      })
 
       return { phase: "available", message }
     }
@@ -52,7 +59,11 @@ export function createProviderHealth(core: Accessor<MusicCore>) {
 
   async function check(id: ProviderCardId) {
     if (requests.has(id)) return
-    if (id !== "local" && !core().providerStatus.find(source => source.id === id)?.configured) return
+    if (
+      id !== "local" &&
+      !core().providerStatus.find((source) => source.id === id)?.configured
+    )
+      return
 
     const controller = new AbortController()
     requests.set(id, controller)
@@ -66,7 +77,11 @@ export function createProviderHealth(core: Accessor<MusicCore>) {
     } catch (cause) {
       if (requests.get(id) !== controller) return
 
-      report(id, { phase: "error", message: errorMessage(cause), checkedAt: Date.now() })
+      report(id, {
+        phase: "error",
+        message: errorMessage(cause),
+        checkedAt: Date.now(),
+      })
     } finally {
       if (requests.get(id) === controller) requests.delete(id)
     }

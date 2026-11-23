@@ -14,7 +14,11 @@ import {
 import { readStudioHistory, importStudioRecords } from './history/studio.mjs'
 export { trackSnapshot } from './history/records.mjs'
 
-export function createHistory({ directory, owner = 'local', now = Date.now } = {}) {
+export function createHistory({
+  directory,
+  owner = 'local',
+  now = Date.now,
+} = {}) {
   const access = async (write, operation) => {
     const db = openHistory(directory, owner)
     try {
@@ -26,20 +30,31 @@ export function createHistory({ directory, owner = 'local', now = Date.now } = {
       db.close()
     }
   }
+
   return {
-    recordSearch({ id = randomUUID(), request, results, feedbackVectors = {} }) {
+    recordSearch({
+      id = randomUUID(),
+      request,
+      results,
+      feedbackVectors = {},
+    }) {
       return access(true, db => {
         if (db.prepare('SELECT 1 FROM searches WHERE id=?').get(id)) return id
         const tracks = results.map(trackSnapshot),
           stamp = now(),
           resolve = createIdentityResolver(db)
-        const bind = db.prepare('INSERT OR IGNORE INTO search_recordings VALUES (?,?,?)')
+        const bind = db.prepare(
+          'INSERT OR IGNORE INTO search_recordings VALUES (?,?,?)',
+        )
         for (const track of tracks) {
           const identity = resolve(track)
           bind.run(id, track.id, identity)
           writeSeen(db, identity, stamp, track)
         }
-        const vectors = feedbackVectors instanceof Map ? Object.fromEntries(feedbackVectors) : feedbackVectors
+        const vectors =
+          feedbackVectors instanceof Map
+            ? Object.fromEntries(feedbackVectors)
+            : feedbackVectors
         db.prepare('INSERT INTO searches VALUES (?,?,?,?,?)').run(
           id,
           stamp,
@@ -54,7 +69,9 @@ export function createHistory({ directory, owner = 'local', now = Date.now } = {
     list: () =>
       access(false, db =>
         db
-          .prepare('SELECT id,created,request,results FROM searches ORDER BY created DESC,rowid DESC')
+          .prepare(
+            'SELECT id,created,request,results FROM searches ORDER BY created DESC,rowid DESC',
+          )
           .all()
           .map(row => ({
             id: row.id,
@@ -67,7 +84,12 @@ export function createHistory({ directory, owner = 'local', now = Date.now } = {
       if (!RATING_VALUES.has(rating)) throw new TypeError('Unknown rating')
       return access(true, db => {
         const item = selectedRecording(db, searchId, trackId)
-        writeRating(db, item.identity, { ...item, stamp: now(), rating, searchId })
+        writeRating(db, item.identity, {
+          ...item,
+          stamp: now(),
+          rating,
+          searchId,
+        })
         trim(db)
         return { rating, searchId, trackId }
       })
@@ -75,15 +97,23 @@ export function createHistory({ directory, owner = 'local', now = Date.now } = {
     removeRating: ({ searchId, trackId }) =>
       access(true, db => {
         const { identity } = selectedRecording(db, searchId, trackId)
-        if (db.prepare('DELETE FROM ratings WHERE identity=?').run(identity).changes) {
-          db.prepare('INSERT OR REPLACE INTO rating_removals VALUES (?,?)').run(identity, now())
+        if (
+          db.prepare('DELETE FROM ratings WHERE identity=?').run(identity)
+            .changes
+        ) {
+          db.prepare('INSERT OR REPLACE INTO rating_removals VALUES (?,?)').run(
+            identity,
+            now(),
+          )
         }
         return { searchId, trackId }
       }),
     likes: () =>
       access(false, db =>
         db
-          .prepare("SELECT * FROM ratings WHERE rating='like' ORDER BY stamp DESC,rowid DESC")
+          .prepare(
+            "SELECT * FROM ratings WHERE rating='like' ORDER BY stamp DESC,rowid DESC",
+          )
           .all()
           .map(row => ({
             searchId: row.search_id,
@@ -94,7 +124,8 @@ export function createHistory({ directory, owner = 'local', now = Date.now } = {
             ratedAt: row.stamp,
           })),
       ),
-    exclusions: (options = {}) => access(false, db => excludedAliases(db, options, now())),
+    exclusions: (options = {}) =>
+      access(false, db => excludedAliases(db, options, now())),
     feedback: model =>
       access(false, db =>
         db
@@ -105,7 +136,12 @@ export function createHistory({ directory, owner = 'local', now = Date.now } = {
           .reverse()
           .map(row => {
             const all = JSON.parse(row.embeddings)
-            const embeddings = model && model !== 'hybrid' ? (all[model] ? { [model]: all[model] } : {}) : all
+            const embeddings =
+              model && model !== 'hybrid'
+                ? all[model]
+                  ? { [model]: all[model] }
+                  : {}
+                : all
             return { ...JSON.parse(row.track), rating: 'like', embeddings }
           }),
       ),

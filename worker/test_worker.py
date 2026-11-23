@@ -30,7 +30,7 @@ class WorkerTests(unittest.TestCase):
     def test_health_is_lazy(self):
         engine = EmbeddingEngine(Config())
 
-        self.assertIsNone(engine._torch)
+        self.assertIsNone(engine.runtime._torch)
         self.assertEqual(engine.health()["models"]["clap"]["state"], "unloaded")
         self.assertEqual(engine.health()["limits"]["audioSeconds"], 60)
         self.assertEqual(engine.health()["limits"]["sourceSeconds"], 1800)
@@ -70,12 +70,12 @@ class WorkerTests(unittest.TestCase):
                 return vector
 
         engine = EmbeddingEngine(Config())
-        engine._torch = torch
+        engine.runtime._torch = torch
 
         with (
-            patch.object(engine, "_runtime"),
-            patch.object(engine, "_load", return_value=(processor, ModelStub())),
-            patch.object(engine, "_vocals", return_value=None),
+            patch.object(engine.runtime, "torch", return_value=torch),
+            patch.object(engine.runtime, "load", return_value=(processor, ModelStub())),
+            patch.object(engine.vectors, "vocals", return_value=None),
             patch("oboro_worker.embedding_engine.decode_audio_segments", return_value=(segments, analysis)),
         ):
             result = engine.embed_audio(b"the exact selected audio bytes", name)
@@ -119,12 +119,12 @@ class WorkerTests(unittest.TestCase):
         import torch
 
         engine = EmbeddingEngine(Config())
-        engine._torch = torch
+        engine.runtime._torch = torch
         tokenizer = Mock(return_value={"input_ids": torch.ones(1, 78, dtype=torch.long)})
         model = Mock()
 
         with self.assertRaises(WorkerError) as error:
-            engine._text_vectors(["long description"], "clap", SimpleNamespace(tokenizer=tokenizer), model)
+            engine.vectors.text(["long description"], "clap", SimpleNamespace(tokenizer=tokenizer), model)
 
         self.assertEqual((error.exception.code, error.exception.status), ("text_too_long", 422))
         model.get_text_features.assert_not_called()
@@ -161,12 +161,12 @@ class WorkerTests(unittest.TestCase):
         import torch
 
         engine = EmbeddingEngine(Config())
-        engine._torch = torch
+        engine.runtime._torch = torch
         prototypes = torch.tensor([[1.0, 0.0]] * 3 + [[0.0, 1.0]] * 3)
 
-        with patch.object(engine, "_text_vectors", return_value=(prototypes, [3] * 6)) as text:
-            positive = engine._vocals([1.0, 0.0], "clap", None, None)
-            negative = engine._vocals([0.0, 1.0], "clap", None, None)
+        with patch.object(engine.vectors, "text", return_value=(prototypes, [3] * 6)) as text:
+            positive = engine.vectors.vocals([1.0, 0.0], "clap", None, None)
+            negative = engine.vectors.vocals([0.0, 1.0], "clap", None, None)
 
             self.assertGreater(positive["score"], 0)
             self.assertLess(negative["score"], 0)

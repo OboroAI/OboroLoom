@@ -17,7 +17,11 @@ export async function writeJson(path, value, signal) {
   await mkdir(dir, { recursive: true, mode: 0o700 })
   const temporary = join(dir, '.oboro-' + randomUUID() + '.tmp')
   try {
-    await writeFile(temporary, JSON.stringify(value) + '\n', { flag: 'wx', mode: 0o600, signal })
+    await writeFile(temporary, JSON.stringify(value) + '\n', {
+      flag: 'wx',
+      mode: 0o600,
+      signal,
+    })
     signal?.throwIfAborted()
     await rename(temporary, path)
   } finally {

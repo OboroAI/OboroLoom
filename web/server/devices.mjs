@@ -11,7 +11,8 @@ import {
 import { sameOrigin } from './http.mjs'
 
 function send(peer, value) {
-  if (peer?.ws.readyState === WebSocket.OPEN) peer.ws.send(JSON.stringify({ v: DEVICE_PROTOCOL, ...value }))
+  if (peer?.ws.readyState === WebSocket.OPEN)
+    peer.ws.send(JSON.stringify({ v: DEVICE_PROTOCOL, ...value }))
 }
 
 function devices(room) {
@@ -19,7 +20,8 @@ function devices(room) {
 }
 
 function updateDevices(room) {
-  for (const peer of room.peers.values()) send(peer, { t: 'devices', devices: devices(room) })
+  for (const peer of room.peers.values())
+    send(peer, { t: 'devices', devices: devices(room) })
 }
 
 function snapshot(room, peer) {
@@ -27,7 +29,9 @@ function snapshot(room, peer) {
     t: 'snapshot',
     devices: devices(room),
     states: Object.fromEntries(
-      [...room.peers.values()].filter(item => item.state).map(item => [item.id, item.state]),
+      [...room.peers.values()]
+        .filter(item => item.state)
+        .map(item => [item.id, item.state]),
     ),
   })
 }
@@ -42,18 +46,38 @@ function finish(peer, commandId, ok, error) {
 
 function command(room, peer, message) {
   const { commandId, to } = message
-  if (typeof commandId !== 'string' || !commandId || commandId.length > 100) return
+  if (typeof commandId !== 'string' || !commandId || commandId.length > 100)
+    return
   const dest = room.peers.get(to)
-  if (dest === peer || !dest || peer.pending.size >= 32 || peer.pending.has(commandId)) {
-    return send(peer, { t: 'ack', commandId, ok: false, error: 'device_unavailable' })
+  if (
+    dest === peer ||
+    !dest ||
+    peer.pending.size >= 32 ||
+    peer.pending.has(commandId)
+  ) {
+    return send(peer, {
+      t: 'ack',
+      commandId,
+      ok: false,
+      error: 'device_unavailable',
+    })
   }
   let args
   try {
     args = playbackCommand(message.args)
   } catch {
-    return send(peer, { t: 'ack', commandId, ok: false, error: 'invalid_command' })
+    return send(peer, {
+      t: 'ack',
+      commandId,
+      ok: false,
+      error: 'invalid_command',
+    })
   }
-  const timer = setTimeout(() => finish(peer, commandId, false, 'timeout'), COMMAND_TIMEOUT)
+
+  const timer = setTimeout(
+    () => finish(peer, commandId, false, 'timeout'),
+    COMMAND_TIMEOUT,
+  )
   timer.unref()
   peer.pending.set(commandId, { dest, timer })
   send(dest, { t: 'cmd', from: peer.id, commandId, args })
@@ -76,7 +100,12 @@ function register(room, peer, msg) {
 function acknowledge(room, peer, msg) {
   const from = room.peers.get(msg.to)
   if (from?.pending.get(msg.commandId)?.dest === peer)
-    finish(from, msg.commandId, msg.ok === true, msg.ok ? undefined : 'playback_failed')
+    finish(
+      from,
+      msg.commandId,
+      msg.ok === true,
+      msg.ok ? undefined : 'playback_failed',
+    )
 }
 
 function handle(room, peer, msg) {
@@ -101,7 +130,8 @@ function handle(room, peer, msg) {
         return
       }
       for (const target of room.peers.values()) {
-        if (peer !== target) send(target, { t: 'state', deviceId: peer.id, state: peer.state })
+        if (peer !== target)
+          send(target, { t: 'state', deviceId: peer.id, state: peer.state })
       }
   }
 }
@@ -112,7 +142,8 @@ function disconnect(room, owner, rooms, peer, registration) {
   if (room.peers.get(peer.id) === peer) room.peers.delete(peer.id)
   for (const source of room.peers.values()) {
     for (const [id, request] of source.pending)
-      if (request.dest === peer) finish(source, id, false, 'device_disconnected')
+      if (request.dest === peer)
+        finish(source, id, false, 'device_disconnected')
   }
   room.sockets.delete(peer)
   if (!room.sockets.size) rooms.delete(owner)
@@ -120,7 +151,11 @@ function disconnect(room, owner, rooms, peer, registration) {
 }
 
 export function attachDevices(server, { origin, authenticate }) {
-  const hub = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES })
+  const hub = new WebSocketServer({
+    noServer: true,
+    maxPayload: MAX_FRAME_BYTES,
+  })
+
   const rooms = new Map()
   const upgrade = (req, socket, head) => {
     const owner = authenticate(req)
@@ -155,7 +190,8 @@ export function attachDevices(server, { origin, authenticate }) {
   server.on('upgrade', upgrade)
   return () => {
     server.off('upgrade', upgrade)
-    for (const room of rooms.values()) for (const peer of room.sockets) peer.ws.terminate()
+    for (const room of rooms.values())
+      for (const peer of room.sockets) peer.ws.terminate()
     hub.close()
   }
 }

@@ -1,41 +1,17 @@
+import type { SetupEditorState } from "./setup"
 import type { SearchRequest } from "./search"
 import type { Accessor, JSX } from "solid-js"
-import type { setupForms } from "../constants/setup"
 import type { searchTabs, tabs } from "../constants/tui"
-import type { createSetupEditor } from "../state/setup-editor"
 import type { createTuiState } from "../state/tui"
 import type { MusicCore, SearchResponse, Track } from "./core"
-import type { ProviderCardId, ProviderEditField, ProviderEditorId } from "./integrations"
-import type { providerFormActions } from "../constants/providers"
+import type { ProviderCardId, ProviderEditorId } from "./integrations"
 import type { createDiscoverySetup } from "../state/discovery-setup"
 import type { NavigationState } from "./navigation"
 
-export type Tab = typeof tabs[number]
-export type SearchTab = typeof searchTabs[number]
+export type Tab = (typeof tabs)[number]
+export type SearchTab = (typeof searchTabs)[number]
 export type InfoTab = Exclude<Tab, SearchTab | "Providers">
 export type Overlay = "help" | "track"
-export type StandardSetupForm = keyof typeof setupForms
-export type SetupFormMode = StandardSetupForm | "provider"
-export type SetupFormField = typeof setupForms[StandardSetupForm]["fields"][number]["key"] | ProviderEditField
-export type SetupFormValues = Partial<Record<SetupFormField, string>>
-export type SetupFormAction = typeof providerFormActions[number]
-export type SetupFormFocus = SetupFormField | SetupFormAction
-export type SetupEditorState = ReturnType<typeof createSetupEditor>
-export interface SetupFieldDefinition {
-  key: SetupFormField
-  label: string
-  example: string
-  secret?: boolean
-  optional?: boolean
-}
-export interface SetupFormDefinition {
-  title: string
-  action: string
-  fields: readonly SetupFieldDefinition[]
-}
-export type SetupArea = "Providers" | "Model"
-export type SetupJob = { area: SetupArea; controller: AbortController }
-
 export interface SearchView {
   query: string
   submitted: string
@@ -68,6 +44,7 @@ export interface LineProps {
 }
 
 export interface ButtonProps {
+  appearance?: "control" | "shell"
   label: string
   action: () => void
   active?: boolean
@@ -90,8 +67,14 @@ export interface ProviderCardProps {
   select: () => void
 }
 
-export type ProviderCardViewProps = ProviderCardProps & { width: number; roomy: boolean }
-export type ProviderDialogProps = StateProps & { title: string; children: JSX.Element }
+export type ProviderCardViewProps = ProviderCardProps & {
+  width: number
+  roomy: boolean
+}
+export type ProviderDialogProps = StateProps & {
+  title: string
+  children: JSX.Element
+}
 
 export interface ProvidersStateOptions {
   core: Accessor<MusicCore>
@@ -110,9 +93,6 @@ export type TuiState = ReturnType<typeof createTuiState>
 export type AppProps = { core: MusicCore }
 export type StateProps = { state: TuiState }
 export type InfoPaneProps = StateProps & { tab: InfoTab }
-export type SetupEditorProps = { editor: SetupEditorState; t: (label: string) => string }
-export type SetupFieldProps = SetupEditorProps & { field: SetupFieldDefinition }
-export type SetupInputProps = SetupFieldProps & { framed?: boolean }
 export type TrackDetailsProps = { track: TrackDisplay }
 
 export interface TrackDisplay {

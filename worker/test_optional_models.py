@@ -19,7 +19,7 @@ from oboro_worker.types.config import Config
 class OptionalModelsTests(unittest.TestCase):
     def test_marian_uses_cpu_for_mps_search_and_keeps_acoustic_device(self):
         engine = EmbeddingEngine(Config(device="mps"))
-        translator = engine._translator
+        translator = engine.runtime.translator
         tokenizer, model = Mock(), Mock()
         modules = {
             "torch": SimpleNamespace(float32="float32"),
@@ -38,7 +38,7 @@ class OptionalModelsTests(unittest.TestCase):
             ({"enable_muq": True}, ("mert", "mert-mixed")),
         ):
             engine = EmbeddingEngine(Config(**opts))
-            with patch.object(engine, "_runtime") as runtime:
+            with patch.object(engine.runtime, "torch") as runtime:
                 for name in disabled:
                     with (
                         self.subTest(name=name, opts=opts),
@@ -56,13 +56,13 @@ class OptionalModelsTests(unittest.TestCase):
         states = tuple(torch.tensor([[[layer, 1], [layer, 3]]], dtype=torch.float) for layer in range(13))
         model = Mock(return_value=SimpleNamespace(last_hidden_state=states[-1], hidden_states=states))
         with (
-            patch.object(engine, "_runtime", return_value=torch),
+            patch.object(engine.runtime, "torch", return_value=torch),
             patch(
-                "oboro_worker.embedding_engine.load_backend",
+                "oboro_worker.model_runtime.load_backend",
                 return_value=(processor, model),
             ) as load,
         ):
-            self.assertIs(engine._load("mert")[1], engine._load("mert-mixed")[1])
+            self.assertIs(engine.runtime.load("mert")[1], engine.runtime.load("mert-mixed")[1])
             load.assert_called_once()
             self.assertEqual(load.call_args.args[2]["revision"], MODELS["mert-mixed"]["revision"])
 

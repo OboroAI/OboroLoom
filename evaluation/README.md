@@ -1,6 +1,10 @@
-# Discovery evaluation
+# Оценка Discovery
 
-Run from the repository root with Node 22.13+ and FFmpeg. The capture uses generated four-second tones and a deterministic three-frequency DSP analyzer. The corpus exercises metadata search, a text query with acoustic candidates, a track and an actual FFmpeg fragment. It measures pipeline calls and wall time on a fixed input. CLAP/MERT relevance needs separate listening judgments on music.
+Здесь разделены проверка работы pipeline, измерение скорости и оценка музыкальной релевантности. Синтетический тон позволяет проверить вызовы и обработку байтов, но не доказывает качество рекомендаций на музыке. [Поиск](../docs/SEARCH.md) · [Модели](../docs/MODELS.md) · [Проверки проекта](../docs/DEVELOPMENT.md)
+
+## Воспроизводимый синтетический прогон
+
+Запускайте из корня с Node 22.13+ и FFmpeg. `capture.mjs` использует четырёхсекундные тоны и детерминированный DSP-анализатор трёх частот. Четыре сценария: метаданные, текст с акустическими кандидатами, целый референс и реальный фрагмент через FFmpeg.
 
 ```sh
 node evaluation/capture.mjs > /tmp/oboro-run.json
@@ -9,17 +13,62 @@ node evaluation/library-benchmark.mjs
 bun evaluation/library-benchmark.mjs
 ```
 
-The `cold` pass starts with an empty cache and shares it across the four queries. The `repeat` pass repeats them in order. The baseline was captured before cache integration on commit `1ee1dd5`. The checked-in second run uses persistent vectors. Each JSON retains ranked recording IDs, artist, album, acoustic coverage, model-call counts and elapsed milliseconds. Timings vary by machine and FFmpeg startup.
+В `cold` создаётся пустой временный кэш, общий для четырёх запросов. `repeat` повторяет их в том же порядке. Временный кэш удаляется после завершения. История пользователя не нужна. Результат содержит ID, исполнителя, альбом, тип совпадения, число вызовов модели и время. Время зависит от машины и запуска FFmpeg.
 
-For listening tests, capture both systems’ ranked lists and assess the union of recording IDs per query blind to model and rank. Save integer grades 0 (unrelated), 1 (weak), 2 (relevant), 3 (strong). Pass a JSON file such as `{"text":{"complete":false,"grades":{"low":3}}}` as the third argument of `compare.mjs`. Mark a pool complete after assessing every candidate. Missing labels and missing rankings yield unknown relevance. Recall and ideal DCG use the common pool. Precision uses K even for short rankings. The report includes the contributing paired query IDs for each metric.
+Входные артефакты в репозитории:
 
-On the 20,000-row synthetic library, scanning all metadata took 29.5 ms per repeated query on Node and 17.2 ms on Bun. The lazy in-memory SQLite FTS5 index with BM25 ranking took 1.8 and 2.0 ms respectively on the same host. Directory imports keep JSON as their portable source of truth. Indexes are derived from the current catalog. Vector retrieval uses exact cosine within a single model revision before detailed segment comparison on the shortlist.
+| Файл/группа | Назначение |
+| --- | --- |
+| [corpus.mjs](corpus.mjs) | Синтетические записи, аудио и сценарии |
+| [capture.mjs](capture.mjs) | Снять текущие выдачи и счётчики |
+| [compare.mjs](compare.mjs) | Сравнить две системы с одинаковым набором запросов |
+| [metrics.mjs](metrics.mjs) | Расчёт метрик и учёт неполных оценок |
+| [baseline-1ee1dd5.json](baseline-1ee1dd5.json) | Исторический baseline до интеграции постоянного кэша |
+| [clap-baseline.json](clap-baseline.json), [clap-cached.json](clap-cached.json) | Историческая пара измерений реального CLAP |
+| [library-benchmark.mjs](library-benchmark.mjs) | Отдельный benchmark поиска по библиотеке |
 
-The second pair, `clap-baseline.json` and `clap-cached.json`, was measured offline on CPU with the pinned CLAP and Russian translator. The catalog contains the same three generated demo recordings in both runs. The original search code came from `1ee1dd5`. Both runs used the same Python runtime. Rankings matched on all five repeated queries. English and Russian descriptions fell from 27 calls each to 1 each, the full reference and fragment from 26 to zero. See the JSON for individual latencies.
+`compare` сравнивает проходы `repeat`. Множества query ID должны совпадать. Различия cold/repeat можно исследовать в сохранённом JSON; не смешивайте их времена в одной колонке сравнения.
+
+## Ручная оценка релевантности
+
+Соберите выдачи сравниваемых систем для одинаковых запросов. Объедините уникальные ID кандидатов и оцените их вслепую, скрыв модель и позицию. Шкала: 0 — не относится к запросу, 1 — слабое соответствие, 2 — релевантно, 3 — сильное соответствие.
+
+Пример неполной разметки:
+
+```json
+{
+  "text": {
+    "complete": false,
+    "grades": { "low": 3 }
+  }
+}
+```
+
+```sh
+node evaluation/compare.mjs baseline.json current.json judgments.json
+```
+
+Передавайте `complete: true` только после оценки всего общего пула данного запроса. Отсутствующая оценка и отсутствующий ranking означают неизвестную релевантность. Recall и ideal DCG используют общий пул. Precision делится на K даже при короткой выдаче. Отчёт показывает ID парных запросов, участвовавших в каждой метрике; сравнивать значения без проверки этого покрытия нельзя.
+
+Не подставляйте оценки только для найденных «удачных» треков и не считайте отсутствие оценки негативом. Корпус из тонов не заменяет такой прослушивательский набор.
+
+## Прогон реальной модели
+
+Нужны заранее подготовленные закреплённые CLAP и переводчик, Python-окружение и CPU/MPS по выбранной конфигурации. Скрипт создаёт временную демобиблиотеку и кэш результатов, закрывает анализатор и удаляет временные данные. Кэш весов выбирается окружением и сохраняется.
 
 ```sh
 OBORO_PYTHON=./.venv/bin/python OBORO_DEVICE=cpu node evaluation/capture-model.mjs > /tmp/oboro-clap.json
 node evaluation/compare.mjs evaluation/clap-baseline.json /tmp/oboro-clap.json
 ```
 
-The large-source check used generated CBR MP3 (36,001,965 bytes) and FLAC (66,650,314 bytes). Both produced 5,760,044 bytes of distributed 48 kHz PCM in WAV format and a separate 192,044-byte WAV for a two-second fragment near the end of the original recording. A regression test covers these contracts using a sparse 35-minute file.
+Необязательный первый аргумент `capture-model.mjs` — каталог сравниваемого ядра, содержащий `search.mjs` и `local-tracks.mjs`. Обе системы следует запускать с одним runtime, весами, устройством и одинаковыми входами. Проверки одного эмбеддинга и его нормы находятся отдельно в [worker/smoke_models.py](../worker/smoke_models.py).
+
+## Исторические результаты
+
+Следующие числа сохранены из прежней документации. В проходе документирования 23 ноября 2026 года эти benchmark и реальный инференс повторно не выполнялись.
+
+На синтетической библиотеке из 20 000 строк полный просмотр метаданных занимал 29,5 мс на повторный запрос в Node и 17,2 мс в Bun. Ленивый SQLite FTS5 с BM25 на той же машине — 1,8 и 2,0 мс. JSON остался переносимым источником истины; FTS является производным индексом в памяти. Векторный подбор использует точный косинус в пределах совместимой версии, затем детальное сравнение сегментов в коротком списке.
+
+Пара `clap-baseline.json`/`clap-cached.json` измерялась офлайн на CPU с закреплённым CLAP и русским переводчиком. В обоих случаях использовались три одинаковые синтезированные демозаписи и одно Python-окружение; исходный baseline поиска — `1ee1dd5`. Выдачи совпали на пяти повторных запросах. Для английского и русского описаний число вызовов снизилось с 27 до 1, для целого референса и фрагмента — с 26 до 0. Индивидуальные задержки находятся в JSON, это не гарантии для другой машины или каталога.
+
+Прежняя проверка больших исходников использовала CBR MP3 размером 36 001 965 байт и FLAC 66 650 314 байт. Каждый дал распределённый WAV 48 кГц размером 5 760 044 байта и отдельный WAV 192 044 байта для двух секунд ближе к концу. Контракт покрыт регрессионным тестом с разреженным 35-минутным файлом; это проверка чтения/нарезки, а не релевантности.

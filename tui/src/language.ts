@@ -12,12 +12,18 @@ export function translate(text: string, language?: string): string {
     const field = text.slice("Required field · ".length)
     return `${onboardingRussian["Required field"]} · ${onboardingRussian[field] ?? field}`
   }
+
   const depth = /^d Depth · (.+)$/.exec(text)
   if (depth) return `d Глубина · ${depth[1]}`
   const count = /^(\d+) (tracks?|matches?|candidates?)(.*)$/.exec(text)
   if (count) {
-    const label = count[2].startsWith("track") ? "Записей" : count[2].startsWith("match") ? "Найдено" : "Кандидатов"
+    const label = count[2].startsWith("track")
+      ? "Записей"
+      : count[2].startsWith("match")
+        ? "Найдено"
+        : "Кандидатов"
     return `${label}: ${count[1]}${count[3]}`
   }
+
   return text
 }

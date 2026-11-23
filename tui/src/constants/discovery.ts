@@ -1,6 +1,11 @@
 import { fileURLToPath } from "node:url"
 
-export const externalDiscoverySources = new Set(["listenbrainz", "lastfm", "deezer", "open-audio"])
+export const externalDiscoverySources = new Set([
+  "listenbrainz",
+  "lastfm",
+  "deezer",
+  "open-audio",
+])
 export const discoverySettingsFile = "discovery.json"
 export const modelChoices = [
   { id: "metadata", key: "m", label: "Catalog metadata" },
@@ -14,10 +19,20 @@ export const modelChoices = [
 
 export const searchDepths = ["fast", "balanced", "deep"] as const
 export const audioDevices = ["cpu", "mps"] as const
-export const audioFields = ["python", "modelCache", "ffmpeg", "ffprobe"] as const
-const pythonPath = process.platform === "win32" ? "../../../.venv/Scripts/python.exe" : "../../../.venv/bin/python"
+export const audioFields = [
+  "python",
+  "modelCache",
+  "ffmpeg",
+  "ffprobe",
+] as const
+const pythonPath =
+  process.platform === "win32"
+    ? "../../../.venv/Scripts/python.exe"
+    : "../../../.venv/bin/python"
 export const projectPython = fileURLToPath(new URL(pythonPath, import.meta.url))
-export const modelCacheDirectory = fileURLToPath(new URL("../../../worker/.cache/huggingface", import.meta.url))
+export const modelCacheDirectory = fileURLToPath(
+  new URL("../../../worker/.cache/huggingface", import.meta.url),
+)
 export const discoveryProbe = "ambient"
 
 export const defaultDiscoverySettings = {
@@ -25,3 +40,12 @@ export const defaultDiscoverySettings = {
   model: "metadata",
   depth: "balanced",
 } as const
+
+export const discoveryToggles = [
+  { key: "hideSeen", label: "Hide seen" },
+  { key: "hideLibrary", label: "External only" },
+  { key: "hideKnown", label: "Hide known" },
+] as const
+
+export const languageChoices = ["en", "ru"] as const
+export const providerSwitchChoices = ["on", "off"] as const

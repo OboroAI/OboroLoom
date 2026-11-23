@@ -7,16 +7,26 @@ import { DatabaseSync } from 'node:sqlite'
 import { createIdentityResolver, indexLegacyRows } from './identities.mjs'
 
 export function ownerDirectory(directory, owner) {
-  return join(resolve(directory), createHash('sha256').update(owner).digest('hex'))
+  return join(
+    resolve(directory),
+    createHash('sha256').update(owner).digest('hex'),
+  )
 }
 
 function indexSavedSearches(db) {
   const resolve = createIdentityResolver(db)
-  const bind = db.prepare('INSERT OR IGNORE INTO search_recordings VALUES (?,?,?)')
-  const retained = db.prepare('SELECT identity FROM ratings WHERE search_id=? AND track_id=?')
-  for (const search of db.prepare('SELECT id,results FROM searches ORDER BY created,rowid').all()) {
+  const bind = db.prepare(
+    'INSERT OR IGNORE INTO search_recordings VALUES (?,?,?)',
+  )
+  const retained = db.prepare(
+    'SELECT identity FROM ratings WHERE search_id=? AND track_id=?',
+  )
+  for (const search of db
+    .prepare('SELECT id,results FROM searches ORDER BY created,rowid')
+    .all()) {
     for (const track of JSON.parse(search.results)) {
-      const identity = retained.get(search.id, track.id)?.identity ?? resolve(track)
+      const identity =
+        retained.get(search.id, track.id)?.identity ?? resolve(track)
       bind.run(search.id, track.id, identity)
     }
   }
@@ -51,13 +61,17 @@ function migrate(db) {
 }
 
 export function openHistory(directory, owner) {
-  const root = ownerDirectory(directory ?? join(homedir(), '.oboro-loom', 'history'), owner)
+  const root = ownerDirectory(
+    directory ?? join(homedir(), '.oboro-loom', 'history'),
+    owner,
+  )
   mkdirSync(root, { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(join(root, 'history.sqlite'))
   try {
     db.exec('PRAGMA busy_timeout=5000')
     const version = db.prepare('PRAGMA user_version').get().user_version
-    if (version > HISTORY_SCHEMA_VERSION) throw new Error('History belongs to a newer version of Oboro Loom')
+    if (version > HISTORY_SCHEMA_VERSION)
+      throw new Error('History belongs to a newer version of Oboro Loom')
     if (version < HISTORY_SCHEMA_VERSION) migrate(db)
     return db
   } catch (error) {

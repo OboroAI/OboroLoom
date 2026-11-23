@@ -32,6 +32,7 @@ export function createDeviceBridge({
     if (socket?.readyState !== 1) throw Error('Устройство отключилось.')
     socket.send(JSON.stringify({ v: DEVICE_PROTOCOL, ...msg }))
   }
+
   const target = () =>
     selected && (states.get(selected) ?? playbackState({ queue: [] }))
   const available = () =>
@@ -44,6 +45,7 @@ export function createDeviceBridge({
       onChange(error.message)
     }
   }
+
   function request(to, args) {
     if (!online() || !devices.some(d => d.id === to))
       return Promise.reject(Error('Устройство сейчас недоступно.'))
@@ -64,6 +66,7 @@ export function createDeviceBridge({
       }
     })
   }
+
   async function apply(socket, msg) {
     if (socket !== ws || !online()) return
     let ok = true
@@ -76,6 +79,7 @@ export function createDeviceBridge({
     report(socket)
     send(socket, { t: 'ack', commandId: msg.commandId, to: msg.from, ok })
   }
+
   function updateDevices(msg) {
     devices = msg.devices
     for (const [id, state] of Object.entries(msg.states || {}))
@@ -85,6 +89,7 @@ export function createDeviceBridge({
       if (id !== selected && !connected.has(id)) states.delete(id)
     onChange()
   }
+
   function acknowledge(msg) {
     const command = pending.get(msg.commandId)
     if (!command) return
@@ -93,6 +98,7 @@ export function createDeviceBridge({
     if (msg.ok) command.resolve()
     else command.reject(Error('Команда не выполнена на выбранном устройстве.'))
   }
+
   function message(socket, msg) {
     if (msg.v !== DEVICE_PROTOCOL) return
     switch (msg.t) {
@@ -113,6 +119,7 @@ export function createDeviceBridge({
         return acknowledge(msg)
     }
   }
+
   function connect() {
     if (closed) return
     const socket = (ws = open())
@@ -138,6 +145,7 @@ export function createDeviceBridge({
         retry = setTimeout(connect, Math.min(15000, retryMs * 2 ** attempts++))
     }
   }
+
   const bridge = {
     target,
     available,

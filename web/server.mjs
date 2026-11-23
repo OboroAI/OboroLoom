@@ -38,6 +38,7 @@ export async function startWeb({
     cacheDir: stateDirectory,
     allowedOrigins: publicOrigin?.startsWith('https://') ? [publicOrigin] : [],
   })
+
   function getContext(owner) {
     if (!contexts.has(owner)) {
       const profile = users?.[owner] ?? { catalog, providerFile }
@@ -68,6 +69,7 @@ export async function startWeb({
     }
     return contexts.get(owner)
   }
+
   async function route(req, res) {
     const url = new URL(req.url, origin()),
       pathname = url.pathname
@@ -91,6 +93,7 @@ export async function startWeb({
       devices,
     })
   }
+
   const server = createServer(
     { requestTimeout: 15000, headersTimeout: 10000 },
     (req, res) =>

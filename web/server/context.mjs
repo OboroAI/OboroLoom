@@ -28,6 +28,7 @@ export async function createContext({
     directory: join(stateDirectory, 'history'),
     owner,
   })
+
   const config =
     providerConfig ??
     (providerFile
@@ -50,6 +51,7 @@ export async function createContext({
     }
     return (await history.likes()).find(row => row.trackId === id)?.track
   }
+
   return {
     tracks,
     suite,

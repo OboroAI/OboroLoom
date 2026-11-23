@@ -7,7 +7,25 @@ export const CANDIDATE_ALBUM_CAP_DIVISOR = 24
 export const ONLINE_SOURCE = 'online'
 export const ONLINE_CATALOG_UNAVAILABLE = 'Online catalog unavailable.'
 
-export const SHARED_RECORDING_FIELDS = ['album', 'genre', 'duration', 'recordingMbid', 'isrc', 'url', 'coverUrl', 'deezerId', 'navidromeId']
+export const SHARED_RECORDING_FIELDS = [
+  'album',
+  'genre',
+  'duration',
+  'recordingMbid',
+  'isrc',
+  'url',
+  'coverUrl',
+  'deezerId',
+  'navidromeId',
+]
 export const SHARED_RECORDING_LIST_FIELDS = ['artistMbids', 'isrcs']
 
-export const AUDIO_SOURCE_FIELDS = ['audioSource', 'audioSourceId', 'canPreview', 'attribution', 'license', 'licenseUrl', 'sourceUrl']
+export const AUDIO_SOURCE_FIELDS = [
+  'audioSource',
+  'audioSourceId',
+  'canPreview',
+  'attribution',
+  'license',
+  'licenseUrl',
+  'sourceUrl',
+]

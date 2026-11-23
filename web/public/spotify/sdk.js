@@ -1,5 +1,6 @@
 // Adapted from Navidrome Studio. See licenses/Studio-GPL-3.0.txt.
-import { failure, SDK_URL } from './constants/client.js'
+import { SDK_URL } from './constants/client.js'
+import { failure } from './errors.js'
 const sdkLoads = new WeakMap()
 export function spotifyTrackUri(track) {
   if (/^spotify:track:[a-zA-Z0-9]{22}$/.test(track?.spotifyUri || ''))

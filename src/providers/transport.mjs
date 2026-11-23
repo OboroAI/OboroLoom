@@ -1,11 +1,17 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import { APPLICATION_AGENT, JSON_BYTE_LIMIT, PROVIDER_TIMEOUT } from '../constants/providers.mjs'
+import {
+  APPLICATION_AGENT,
+  JSON_BYTE_LIMIT,
+  PROVIDER_TIMEOUT,
+} from '../constants/providers.mjs'
 
 export function apiUrl(base, path, params = {}) {
   const url = new URL(path, base)
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null) url.searchParams.set(key, String(value))
+    if (value !== undefined && value !== null)
+      url.searchParams.set(key, String(value))
   }
+
   return url
 }
 
@@ -14,11 +20,13 @@ async function readBody(response, label, limit, signal) {
     await response.body?.cancel()
     throw new Error(`${label}: HTTP ${response.status}`)
   }
+
   const reader = response.body.getReader()
   let size = 0
   const chunks = []
   try {
-    if (Number(response.headers.get('content-length')) > limit) throw new Error(`${label}: response too large`)
+    if (Number(response.headers.get('content-length')) > limit)
+      throw new Error(`${label}: response too large`)
     for (;;) {
       const { done, value } = await reader.read()
       if (done) break
@@ -33,8 +41,14 @@ async function readBody(response, label, limit, signal) {
   }
 }
 
-export function createTransport(label, { fetchImpl = fetch, timeoutMs = PROVIDER_TIMEOUT } = {}) {
-  async function bytes(url, { signal, limit = JSON_BYTE_LIMIT, headers, ...init } = {}) {
+export function createTransport(
+  label,
+  { fetchImpl = fetch, timeoutMs = PROVIDER_TIMEOUT } = {},
+) {
+  async function bytes(
+    url,
+    { signal, limit = JSON_BYTE_LIMIT, headers, ...init } = {},
+  ) {
     signal?.throwIfAborted()
     const timeout = AbortSignal.timeout(timeoutMs)
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout
@@ -52,6 +66,7 @@ export function createTransport(label, { fetchImpl = fetch, timeoutMs = PROVIDER
     }
     return readBody(response, label, limit, combined)
   }
+
   return {
     bytes,
     async json(url, options) {
@@ -71,7 +86,8 @@ export function createRateGate(interval) {
   return function wait(signal) {
     const turn = previous.then(async () => {
       signal?.throwIfAborted()
-      if (next > Date.now()) await delay(next - Date.now(), undefined, { signal })
+      if (next > Date.now())
+        await delay(next - Date.now(), undefined, { signal })
       next = Date.now() + interval
     })
     previous = turn.catch(() => {})
@@ -82,7 +98,12 @@ export function createRateGate(interval) {
 export function publicLink(value, hosts) {
   try {
     const url = new URL(value)
-    if (url.protocol === 'https:' && !url.username && !url.password && (!hosts || hosts.includes(url.hostname)))
+    if (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      (!hosts || hosts.includes(url.hostname))
+    )
       return url.href
   } catch {}
 }

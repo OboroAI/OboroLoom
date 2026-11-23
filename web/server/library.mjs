@@ -39,6 +39,7 @@ function rangeHeaders(req, res, size, type) {
       'Content-Range': `bytes ${start}-${end}/${size}`,
     }),
   })
+
   return { start, end }
 }
 export async function serveAudio({
@@ -63,6 +64,7 @@ export async function serveAudio({
     const bytes = await playbackBytes(context, local, track, signal)
     return json(res, await makeWaveform(bytes, signal, track.duration))
   }
+
   const bytes = file
     ? await context.tracks.readFragment(track, fragment, { signal })
     : await remoteStream(context, local, track, fragment, signal)
@@ -98,6 +100,7 @@ async function playbackBytes(context, local, track, signal) {
     if (bytes) return bytes
     track = await context.findShown(local.id)
   }
+
   const recording =
     track && (await context.suite.readPlaybackAudio(track, { signal }))
   if (!recording) throw fail(404, 'No permitted audio for this recording')

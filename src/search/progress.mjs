@@ -1,6 +1,7 @@
 export function observeSearch(onProgress, signal) {
   const started = performance.now()
-  let stage, stageStart = started
+  let stage,
+    stageStart = started
   const stageMs = {}
   return {
     progress(next, message, completed = 0, total = 1) {
@@ -15,7 +16,10 @@ export function observeSearch(onProgress, signal) {
     },
     timing() {
       const now = performance.now()
-      return { elapsedMs: now - started, stageMs: { ...stageMs, [stage]: now - stageStart } }
+      return {
+        elapsedMs: now - started,
+        stageMs: { ...stageMs, [stage]: now - stageStart },
+      }
     },
   }
 }

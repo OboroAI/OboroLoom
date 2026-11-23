@@ -16,7 +16,11 @@ export async function withWriter(
       lock.exec('PRAGMA busy_timeout=0')
       lock.exec('BEGIN IMMEDIATE')
     } catch (error) {
-      if (error.errcode === 5 || error.code === 'SQLITE_BUSY' || /database is locked/i.test(error.message)) {
+      if (
+        error.errcode === 5 ||
+        error.code === 'SQLITE_BUSY' ||
+        /database is locked/i.test(error.message)
+      ) {
         throw new Error(busyMessage)
       }
       throw error

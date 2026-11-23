@@ -1,14 +1,72 @@
-import { ARTIST_CAPS, DIVERSITY_SCORE_SCALES } from '../constants/ranking.mjs'
+import {
+  ARTIST_CAPS,
+  DIVERSITY_SCORE_SCALES,
+  REDUNDANCY_PENALTIES,
+} from '../constants/ranking.mjs'
 import { normalizedName } from '../text.mjs'
 import { sharedSimilarity } from './similarity.mjs'
 
-export function selectDiverseTracks(tracks, { diversity, limit, vectors, keys, fused }) {
+function candidateScore(
+  candidate,
+  { diversity, chosen, artists, vectors, keys },
+) {
+  const { track, artist, scale } = candidate
+  if (diversity === 'close') return track.rankScore
+
+  const own = vectors.get(track.id) || {}
+  const redundancy = Math.max(
+    0,
+    ...chosen.map(
+      previous =>
+        sharedSimilarity(own, vectors.get(previous.id) || {}, keys) ?? 0,
+    ),
+  )
+  const redundancyPenalty =
+    REDUNDANCY_PENALTIES[diversity] ?? REDUNDANCY_PENALTIES.balanced
+  const penalty =
+    (artists.get(artist) || 0) * scale.artistPenalty +
+    redundancyPenalty * redundancy * scale.redundancyScale
+
+  return track.rankScore - penalty
+}
+
+function bestCandidate(candidates, eligible, hasAudio, scoring) {
+  let bestIndex = -1
+  let bestValue = -Infinity
+
+  for (const [index, candidate] of candidates.entries()) {
+    if ((hasAudio && !candidate.audio) || !eligible(candidate)) continue
+
+    const value = candidateScore(candidate, scoring)
+
+    if (value > bestValue) {
+      bestIndex = index
+      bestValue = value
+    }
+  }
+
+  return bestIndex
+}
+
+export function selectDiverseTracks(
+  tracks,
+  { diversity, limit, vectors, keys, fused },
+) {
   const candidates = tracks.map(track => {
     const artist = normalizedName(track.artist)
     const audio = track.matchType === 'audio'
-    const scale = fused && audio ? DIVERSITY_SCORE_SCALES.fused : DIVERSITY_SCORE_SCALES.standard
+    const scale =
+      fused && audio
+        ? DIVERSITY_SCORE_SCALES.fused
+        : DIVERSITY_SCORE_SCALES.standard
 
-    return { track, artist, album: `${artist}:${normalizedName(track.album)}`, audio, scale }
+    return {
+      track,
+      artist,
+      album: `${artist}:${normalizedName(track.album)}`,
+      audio,
+      scale,
+    }
   })
 
   const chosen = []
@@ -16,38 +74,23 @@ export function selectDiverseTracks(tracks, { diversity, limit, vectors, keys, f
   const albums = new Map()
 
   const artistCap = ARTIST_CAPS[diversity] || 3
-  const redundancyPenalty = diversity === 'explore' ? .18 : .04
-
-  const eligible = candidate => (artists.get(candidate.artist) || 0) < artistCap &&
+  const eligible = candidate =>
+    (artists.get(candidate.artist) || 0) < artistCap &&
     (!candidate.track.album || (albums.get(candidate.album) || 0) < 2)
 
   while (candidates.length && chosen.length < limit) {
     // Catalog entries are eligible once the available acoustic tier is exhausted.
-    const hasAudio = candidates.some(candidate => candidate.audio && eligible(candidate))
+    const hasAudio = candidates.some(
+      candidate => candidate.audio && eligible(candidate),
+    )
 
-    let bestIndex = -1
-    let bestValue = -Infinity
-
-    for (const [index, candidate] of candidates.entries()) {
-      if ((hasAudio && !candidate.audio) || !eligible(candidate)) continue
-
-      const { track, artist, scale } = candidate
-      let value = track.rankScore
-      if (diversity !== 'close') {
-        const own = vectors.get(track.id) || {}
-        const redundancy = Math.max(0, ...chosen.map(previous =>
-          sharedSimilarity(own, vectors.get(previous.id) || {}, keys) ?? 0))
-
-        const penalty =
-          (artists.get(artist) || 0) * scale.artistPenalty + redundancyPenalty * redundancy * scale.redundancyScale
-        value -= penalty
-      }
-
-      if (value > bestValue) {
-        bestIndex = index
-        bestValue = value
-      }
-    }
+    const bestIndex = bestCandidate(candidates, eligible, hasAudio, {
+      diversity,
+      chosen,
+      artists,
+      vectors,
+      keys,
+    })
 
     if (bestIndex < 0) break
 

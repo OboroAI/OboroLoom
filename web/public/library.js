@@ -62,6 +62,7 @@ export function libraryPane({ row, reference, setup }) {
     )
     return item
   }
+
   async function load() {
     const token = ++version
     const kind = el('library-kind').value

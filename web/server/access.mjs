@@ -55,9 +55,6 @@ export function requireOwner({ req, res, origin, users, pathname }) {
     throw fail(403, 'Origin is not allowed')
   const owner = authenticate(users, req)
   if (owner) return owner
-  res.setHeader(
-    'WWW-Authenticate',
-    'Basic realm="Oboro Loom", charset="UTF-8"',
-  )
+  res.setHeader('WWW-Authenticate', 'Basic realm="Oboro Loom", charset="UTF-8"')
   throw fail(401, 'Sign in to your library')
 }

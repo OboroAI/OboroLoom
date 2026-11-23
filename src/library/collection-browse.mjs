@@ -18,6 +18,7 @@ export async function browseCollection(local, remote, options) {
     if (!entries.length) throw error
     return entries
   }
+
   const merged = interleave([entries, serverRows])
   const query = String(options.query || '')
     .trim()

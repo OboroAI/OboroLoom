@@ -5,15 +5,25 @@ import { cliOptions, commands, help } from "./constants/cli"
 import { errorMessage } from "./format"
 
 async function main() {
-  const { values, positionals } = parseArgs({ args: Bun.argv.slice(2), allowPositionals: true, options: cliOptions })
+  const { values, positionals } = parseArgs({
+    args: Bun.argv.slice(2),
+    allowPositionals: true,
+    options: cliOptions,
+  })
+
   const [command = "tui", ...args] = positionals
   if (values.help || command === "help") return process.stdout.write(help)
   if (values.version) return console.log(version)
-  if (!commands.includes(command)) throw new Error(`Unknown command: ${command}. See --help.`)
-  if (values.catalog !== undefined && !values.catalog.trim()) throw new Error("--catalog needs a file path.")
-  if (command === "tui" && (args.length || values.json)) throw new Error("Unexpected arguments for tui. See --help.")
+  if (!commands.includes(command))
+    throw new Error(`Unknown command: ${command}. See --help.`)
+  if (values.catalog !== undefined && !values.catalog.trim())
+    throw new Error("--catalog needs a file path.")
+  if (command === "tui" && (args.length || values.json))
+    throw new Error("Unexpected arguments for tui. See --help.")
   if (command === "tui" && (!process.stdin.isTTY || !process.stdout.isTTY)) {
-    throw new Error("The TUI needs an interactive terminal. See --help for CLI commands.")
+    throw new Error(
+      "The TUI needs an interactive terminal. See --help for CLI commands.",
+    )
   }
 
   const { loadMusicCore } = await import("./core")
@@ -36,7 +46,9 @@ async function main() {
   }
 }
 
-try { await main() } catch (error) {
+try {
+  await main()
+} catch (error) {
   console.error(`oboro-loom: ${errorMessage(error)}`)
   process.exitCode = 1
 }

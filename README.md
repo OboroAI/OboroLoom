@@ -1,118 +1,47 @@
 # Oboro Loom
 
-Oboro Loom находит музыку по описанию, записи и выбранному отрывку. CLI, TUI и веб-клиент используют общую сборку кандидатов и акустическое сравнение.
+Oboro Loom находит музыку по описанию, записи и выбранному отрывку. CLI, TUI и веб используют общее ядро подбора и ранжирования. Доступны локальная библиотека, внешние источники, акустический индекс, история, лайки и умная очередь.
 
-[Репозиторий](https://github.com/OboroAI/oboro-loom) · [Релизы](https://github.com/OboroAI/oboro-loom/releases)
+[Полная документация](docs/README.md) · [Репозиторий](https://github.com/OboroAI/oboro-loom) · [Релизы](https://github.com/OboroAI/oboro-loom/releases)
 
-## Начать с демо
+## Быстрый запуск
 
-Установите Node.js 22.13 или новее. Выполните команды из корня проекта и откройте адрес, который напечатает сервер.
+Нужны Node.js 22.13+ и зависимости из lock-файла. Из корня:
 
 ```sh
 npm ci
 npm run web
 ```
 
-В поиске введите `ambient` или откройте медиатеку и включите **Tide**. На чистом профиле доступны три синтезированные записи, плеер, очередь, лайки и история. Локальный веб-сервер запускается на loopback. Для анализа аудио выберите модель после подготовки весов. [Веб Discovery и воспроизведение](docs/WEB.md)
+Откройте напечатанный адрес. Без выбранного каталога и provider-файла локальный сервер создаёт три синтезированные записи. Введите `ambient` или откройте медиатеку и включите **Tide**. Метаданный поиск работает без Python. Для волны/фрагментов нужны FFmpeg и ffprobe, для акустического поиска — подготовленная модель. [Веб-клиент](docs/WEB.md)
 
-Для терминала установите Bun и зависимости TUI. На чистом профиле эта последовательность создаёт демонстрационную библиотеку, отключает сетевой ListenBrainz и выполняет локальный запрос.
+Для терминального клиента нужен Bun 1.3.14+. Следующие команды создают демо и сохраняют настройки в пользовательском профиле:
 
 ```sh
 cd tui
 bun install --frozen-lockfile
 bun src/cli.ts demo
-bun src/cli.ts configure --listenbrainz off
+bun src/cli.ts configure --listenbrainz off --model metadata
 bun src/cli.ts search ambient --json
+bun src/cli.ts
 ```
 
-Свою папку можно импортировать командой `bun src/cli.ts import /path/to/music`. Доступны поиск треков, артистов и альбомов, акустический индекс, умная очередь и повтор по истории. Внешние провайдеры поддерживают независимые настройки и частичные результаты. [Установка, контейнер и откат](docs/INSTALL.md) · [CLI и TUI](tui/README.md) · [Провайдеры](docs/PROVIDERS.md)
+Свою папку подключайте через Settings или `import /path/to/music --catalog /path/to/catalog.json`. Для импорта тегов нужен FFprobe. Если в профиле уже есть библиотека, учитывайте, что `demo` переключает выбранный каталог. Изолированная проверка установки из корня: `node scripts/smoke-install.mjs --audio`.
 
-## Ядро Node.js
+## Документация
 
-```sh
-node --input-type=module -e "import { createLocalTracks, createSearch } from 'music-core'; const tracks = createLocalTracks([{ id: 'demo', title: 'Night Air', artist: 'Demo', genre: 'ambient' }]); const { results } = await createSearch({ tracks })({ text: 'ambient' }); console.log(results.map(track => track.title))"
-```
-
-Для своей коллекции передайте записи с устойчивыми `id`, полями `artist` и `title` и при наличии `album`, `genre`, `duration` в секундах и `file`. Относительные пути в `file` разрешаются от `root`, по умолчанию от рабочей папки. Для переносимого списка используйте пути вида `audio/track.flac` и задавайте `root` при запуске на каждой машине. Записи с одними метаданными получают `matchType: 'catalog'` и `score: null`.
-
-## Локальный аудиоанализ
-
-Нужны Python 3.12, зависимости из [requirements.txt](worker/requirements.txt), FFmpeg и ffprobe с поддержкой seekable-входа [`fd:`](https://ffmpeg.org/ffmpeg-protocols.html#fd). Анализатор запускается дочерним процессом по первому запросу и обменивается данными с Node.js через stdin/stdout. Аккаунт и токен не требуются.
-
-Для анализа нужны заранее подготовленные файлы выбранной модели. Укажите кэш через `OBORO_MODEL_CACHE` или подготовьте его отдельной командой `worker/local.py --warmup`. Подготовка может скачать публичные веса. Обычный локальный запуск читает только кэш. [Офлайн-режим Transformers](https://huggingface.co/docs/transformers/installation#offline-mode)
-
-На macOS и Linux:
-
-```sh
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r worker/requirements.txt
-.venv/bin/python -B worker/local.py --warmup clap
-```
-
-На Windows (PowerShell):
-
-```powershell
-py -3.12 -m venv .venv
-.venv/Scripts/python.exe -m pip install -r worker/requirements.txt
-.venv/Scripts/python.exe -B worker/local.py --warmup clap
-```
-
-Для `music-clap` подготовьте одноимённую модель. Для текстовых запросов на русском дополнительно выполните `--warmup translator`. `--warmup all` подготавливает обе базовые модели, включённые опциональные модели и переводчик.
-
-Сохраните пример как `local-search.mjs` в корне проекта, подставьте свои пути и запустите `node local-search.mjs`.
-
-```js
-import { createLocalTracks, createSearch } from 'music-core'
-import { createLocalAnalyzer } from 'music-core/local-analyzer'
-
-const tracks = createLocalTracks([
-  { id: 'seed', title: 'Night Air', artist: 'A', file: 'audio/seed.wav' },
-  { id: 'candidate', title: 'Dawn', artist: 'B', file: 'audio/candidate.flac' },
-], { root: './collection' })
-const analyzer = createLocalAnalyzer({
-  python: process.platform === 'win32' ? './.venv/Scripts/python.exe' : './.venv/bin/python',
-})
-
-try {
-  const search = createSearch({ tracks, analyzer })
-  const { results, warnings } = await search({ referenceId: 'seed', depth: 'fast' })
-  console.log(results, warnings)
-} finally {
-  await analyzer.close()
-}
-```
-
-Также принимаются `text` или `audio` (`Buffer` или `Uint8Array` до 32 МиБ). Для поиска по части трека задайте `fragment: { startSeconds, endSeconds }`. Поиск проверяет ревизию модели и SHA-256 анализируемых байтов.
-
-`OBORO_PYTHON`, `OBORO_FFMPEG` и `OBORO_FFPROBE` задают исполняемые файлы. По умолчанию они берутся из `PATH`. `OBORO_DEVICE` по умолчанию равен `cpu`, на поддерживаемых Mac можно выбрать `mps`. `OBORO_TORCH_THREADS` задаёт число потоков. Кэш моделей и временная папка по умолчанию находятся в `worker/.cache/huggingface` и `worker/.runtime/audio-tmp`. Для общего расположения укажите абсолютные `OBORO_MODEL_CACHE` и `OBORO_AUDIO_TMP`. В Node.js можно также передать `modelCache` и `audioTmp` относительно рабочей папки.
-
-## Интерфейсы ядра
-
-| Точка подключения | Контракт |
+| Тема | Руководство |
 | --- | --- |
-| `tracks` | `get(id, { signal })` для `referenceId`, `readAudio(track, { signal })` для получения байтов или `null`, `search(context)` для подбора кандидатов. `createLocalTracks` реализует все три метода. |
-| `analyzer` | `embedText(text, model, { signal })`, `embedAudio(bytes, model, { signal })`. Ответ содержит `model`, `modelId`, `revision`, `embeddingVersion`, `dimension` и числовой массив `embedding`. Для аудио также нужны `audioSha256` и `analysis` с длительностью источника, длительностью анализа и сегментами. Можно добавить `health({ signal })` и `makeFragment(bytes, fragment, { signal })`. |
-| `providers` | `search({ seed, reference, query, explicitGenre, profile, acoustic, limit, analysisLimit, excludeIdentities, signal })` возвращает `{ tracks, warnings?, providers? }`. `seed` используется для подбора по исходному треку. `reference` позволяет исключить исходную запись и при поиске по фрагменту. По умолчанию используется `tracks`. При явном выборе другого провайдера для его кандидатов можно передать `getCandidateAudio(track, { signal })`. |
-| `rank` | `(tracks, { model, preferences, diversity, limit, vectors, signal })` возвращает упорядоченные результаты. По умолчанию работает `rankRecordings` из Discovery. |
+| Установка, контейнер, обновление и откат | [INSTALL](docs/INSTALL.md) |
+| Все экраны, условия видимости и горячие клавиши | [TUI](docs/TUI.md), [WEB](docs/WEB.md) |
+| Команды и параметры | [CLI](docs/CLI.md) |
+| Алгоритм поиска, формулы, фильтры и ошибки | [SEARCH](docs/SEARCH.md) |
+| Каталог, импорт, индекс, источники и модели | [LIBRARY](docs/LIBRARY.md), [PROVIDERS](docs/PROVIDERS.md), [MODELS](docs/MODELS.md) |
+| Настройки, данные, история и очередь | [CONFIGURATION](docs/CONFIGURATION.md), [DATA](docs/DATA.md), [HISTORY](docs/HISTORY.md) |
+| Ядро, HTTP и протокол анализатора | [API](docs/API.md), [ARCHITECTURE](docs/ARCHITECTURE.md) |
+| Разработка, проверки, версия и диагностика | [DEVELOPMENT](docs/DEVELOPMENT.md), [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) |
 
-Доступны прежние настройки `depth` (`fast`, `balanced`, `deep`), `diversity` (`close`, `balanced`, `explore`), `preferences` (жанр, темп, вокал) и `excludeIdentities` (нормализованные пары исполнитель–трек из `identity()`).
-
-Для сетевого подбора доступны трековые, артистовые и жанровые ветки ListenBrainz. Модуль `music-core/listenbrainz` сохраняет прежний интерфейс. Для совместимости доступны прежний HTTP-клиент `music-core/http-worker`, опция `worker` в `createSearch` и запуск `python worker/worker.py` с `OBORO_WORKER_TOKEN`. Оба адаптера подключаются явно.
-
-`combineProviders({ local, online })` объединяет локальный каталог и сетевого провайдера. При использовании `createLocalTracks` внешние кандидаты сопоставляются со всей локальной коллекцией, включая треки вне текстовой выборки. Совпавшая запись сохраняет локальный ID и позиции из источников в `catalogRanks`. Поля `recordingMbid`, `isrc` и `isrcs` в каталоге помогают сопоставить запись даже при различиях в написании исполнителя или названия. При сбое сетевого источника возвращаются доступные локальные результаты с предупреждением.
-
-## Проверка
-
-```sh
-node --test
-python -B -m unittest discover -s worker
-```
-
-Для Python-тестов используйте интерпретатор из окружения с установленными зависимостями. Тесты не загружают веса. Для проверки запуска дочернего процесса с конкретным интерпретатором задайте `OBORO_PYTHON`.
-
-Для JS и TS установите Biome через `npm ci`. Команда `npm run lint` выводит предупреждения о сложных функциях. Чтобы отформатировать конкретный файл, передайте его путь, например `npm run format -- src/local-tracks.mjs`. Команда `npm run format:check -- <путь>` проверяет форматирование.
-
-Для Python установите Ruff через `uv tool install ruff`. Используйте `ruff format <путь>` для форматирования и `ruff check worker` для линта.
+Единый источник версии — `tui/package.json`, текущая версия `0.4.0`. Документация описывает рабочее дерево на 23 ноября 2026 года; границы проверок указаны в [оглавлении](docs/README.md). Исторические результаты сохранены в [RELEASE](docs/RELEASE.md), [AUDIT](docs/AUDIT.md) и [evaluation](evaluation/README.md).
 
 ## Происхождение кода
 

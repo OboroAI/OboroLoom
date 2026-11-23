@@ -1,6 +1,8 @@
-export const APPLICATION_AGENT = 'OboroLoom/0.1 (https://github.com/OboroAI/oboro-loom)'
+export const APPLICATION_AGENT =
+  'OboroLoom/0.1 (https://github.com/OboroAI/oboro-loom)'
 export const LABS_ORIGIN = 'https://labs.api.listenbrainz.org'
-export const LABS_ALGORITHM = 'session_based_days_180_session_300_contribution_5_threshold_15_limit_50_skip_30'
+export const LABS_ALGORITHM =
+  'session_based_days_180_session_300_contribution_5_threshold_15_limit_50_skip_30'
 export const MUSICBRAINZ_ORIGIN = 'https://musicbrainz.org/ws/2/'
 export const PROVIDER_TIMEOUT = 12000
 export const JSON_BYTE_LIMIT = 2 * 1024 * 1024

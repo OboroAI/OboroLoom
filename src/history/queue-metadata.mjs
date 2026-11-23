@@ -2,8 +2,11 @@ import { foldText } from '../text.mjs'
 import { recordingExclusionKeys } from '../providers/recording-identity.mjs'
 
 const normal = value =>
-  typeof value === 'string' || typeof value === 'number' ? foldText(String(value)).trim() : ''
-const unpack = value => (Array.isArray(value) ? value : value == null ? [] : [value])
+  typeof value === 'string' || typeof value === 'number'
+    ? foldText(String(value)).trim()
+    : ''
+const unpack = value =>
+  Array.isArray(value) ? value : value == null ? [] : [value]
 function terms(...values) {
   return new Set(
     values
@@ -28,7 +31,11 @@ export function queueMetadata(track) {
       : ''
   const playlists = [...unpack(track.playlists), ...unpack(track.playlistIds)]
     .map(value => value?.id ?? value?.name ?? value)
-    .filter(value => (typeof value === 'string' && value.length) || typeof value === 'number')
+    .filter(
+      value =>
+        (typeof value === 'string' && value.length) ||
+        typeof value === 'number',
+    )
     .map(String)
   return {
     artist,
@@ -44,12 +51,15 @@ export function queueMetadata(track) {
 }
 
 export function queueKeys(track, ambiguous) {
-  if (typeof track === 'string' || typeof track === 'number') return [String(track)]
+  if (typeof track === 'string' || typeof track === 'number')
+    return [String(track)]
   if (!track) return []
   const id = track.mediaFileId || track.id
-  return [id && String(id), track.id && String(track.id), ...recordingExclusionKeys(track)].filter(
-    key => key && !ambiguous.has(key),
-  )
+  return [
+    id && String(id),
+    track.id && String(track.id),
+    ...recordingExclusionKeys(track),
+  ].filter(key => key && !ambiguous.has(key))
 }
 
 export function ambiguousCodes(tracks) {
@@ -64,21 +74,27 @@ export function ambiguousCodes(tracks) {
       else mbids.set(key, mbid)
     }
   }
+
   return ambiguous
 }
 
 export function queueScore(candidate, seed, rank, liked, sharedPlaylist) {
   const reasons = []
   if (rank !== undefined) reasons.push([30 / (1 + rank / 30), 'provider'])
-  if (seed.artist && candidate.artist === seed.artist) reasons.push([12, 'artist'])
-  if (sharedPlaylist || intersects(candidate.playlists, seed.playlists)) reasons.push([14, 'playlist'])
+  if (seed.artist && candidate.artist === seed.artist)
+    reasons.push([12, 'artist'])
+  if (sharedPlaylist || intersects(candidate.playlists, seed.playlists))
+    reasons.push([14, 'playlist'])
   if (intersects(candidate.genre, seed.genre)) reasons.push([10, 'genre'])
   if (intersects(candidate.mood, seed.mood)) reasons.push([8, 'mood'])
   if (liked) reasons.push([3, 'liked'])
   if (!reasons.length) return { score: 0, reason: 'library' }
   let score = reasons.reduce((sum, [weight]) => sum + weight, 0)
-  if (candidate.bpm > 0 && seed.bpm > 0) score += Math.max(0, 5 - Math.abs(candidate.bpm - seed.bpm) / 5)
-  if (candidate.year > 0 && seed.year > 0) score += Math.max(0, 3 - Math.abs(candidate.year - seed.year) / 5)
-  score += Math.max(0, Math.min(2, candidate.stars / 2)) + (candidate.starred ? 3 : 0)
+  if (candidate.bpm > 0 && seed.bpm > 0)
+    score += Math.max(0, 5 - Math.abs(candidate.bpm - seed.bpm) / 5)
+  if (candidate.year > 0 && seed.year > 0)
+    score += Math.max(0, 3 - Math.abs(candidate.year - seed.year) / 5)
+  score +=
+    Math.max(0, Math.min(2, candidate.stars / 2)) + (candidate.starred ? 3 : 0)
   return { score, reason: reasons[0][1] }
 }

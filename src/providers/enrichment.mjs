@@ -27,10 +27,16 @@ function musicBrainzDetails(value) {
 }
 
 function initialLinks(track, deezerEnabled, mbid) {
-  let links = (Array.isArray(track.links) ? track.links : []).filter(link => publicLink(link?.url))
+  let links = (Array.isArray(track.links) ? track.links : []).filter(link =>
+    publicLink(link?.url),
+  )
   const sourceUrl = publicLink(track.sourceUrl || track.url)
   if (sourceUrl && !links.some(link => link.url === sourceUrl))
-    links.push({ provider: track.provider || 'source', url: sourceUrl, attribution: track.attribution })
+    links.push({
+      provider: track.provider || 'source',
+      url: sourceUrl,
+      attribution: track.attribution,
+    })
   if (deezerEnabled && /^\d+$/.test(track.deezerId ?? '')) {
     links = links.filter(link => link.provider !== 'deezer')
     links.push({
@@ -40,28 +46,57 @@ function initialLinks(track, deezerEnabled, mbid) {
     })
   }
   if (mbid) {
-    if (!links.some(link => link.url === `https://musicbrainz.org/recording/${mbid}`)) {
-      links.push({ provider: 'musicbrainz', url: `https://musicbrainz.org/recording/${mbid}` })
+    if (
+      !links.some(
+        link => link.url === `https://musicbrainz.org/recording/${mbid}`,
+      )
+    ) {
+      links.push({
+        provider: 'musicbrainz',
+        url: `https://musicbrainz.org/recording/${mbid}`,
+      })
     }
   }
+
   return links
 }
 
-export function createEnrichment({ config, musicbrainz, lastfm, spotify, deezerEnabled }) {
+export function createEnrichment({
+  config,
+  musicbrainz,
+  lastfm,
+  spotify,
+  deezerEnabled,
+}) {
   return async function enrich(track, { signal } = {}) {
-    const result = { links: [], artists: [], releases: [], topTracks: [], similarArtists: [], warnings: [] }
+    const result = {
+      links: [],
+      artists: [],
+      releases: [],
+      topTracks: [],
+      similarArtists: [],
+      warnings: [],
+    }
     const tasks = []
     const mbid = config.listenbrainz !== false && recordingId(track)
     result.links = initialLinks(track, deezerEnabled, mbid)
     if (mbid) {
       tasks.push(
         musicbrainz
-          .lookup(`recording/${mbid}`, { inc: 'artist-credits+releases' }, signal)
+          .lookup(
+            `recording/${mbid}`,
+            { inc: 'artist-credits+releases' },
+            signal,
+          )
           .then(value => Object.assign(result, musicBrainzDetails(value))),
       )
     }
     if (config.lastfm?.enabled && track.artist) {
-      tasks.push(lastfm.artistInfo(track.artist, signal).then(value => Object.assign(result, value)))
+      tasks.push(
+        lastfm
+          .artistInfo(track.artist, signal)
+          .then(value => Object.assign(result, value)),
+      )
     }
     if (config.spotify?.enabled)
       tasks.push(
@@ -70,7 +105,8 @@ export function createEnrichment({ config, musicbrainz, lastfm, spotify, deezerE
         }),
       )
     for (const outcome of await Promise.allSettled(tasks)) {
-      if (outcome.status === 'rejected') result.warnings.push(outcome.reason.message)
+      if (outcome.status === 'rejected')
+        result.warnings.push(outcome.reason.message)
     }
     signal?.throwIfAborted()
     return result

@@ -43,12 +43,12 @@ function createHarness(t, options = {}) {
     calls.push(path)
     if (path === '/spotify/status') return { ...account }
     if (path === '/spotify/authorize') return { authorizeUrl: 'https://accounts.spotify.com/authorize?state=fixture' }
-    if (path === '/spotify/token') return { accessToken: 'fixture-bearer', expiresIn: 3600 }
+    if (path === '/spotify/token') return h.tokenResponse ?? { accessToken: 'fixture-bearer', expiresIn: 3600 }
     if (path === '/spotify/disconnect') { account.connected = false; return { ok: true } }
     if (path === '/spotify/play') return playback(opts)
     throw Error(path)
   }
-  h.client = createSpotifyClient({ request, windowObject: win, documentObject: {}, loadSdk: async () => ({ Player }),
+  h.client = createSpotifyClient({ request, windowObject: win, documentObject: {}, loadSdk: async () => { await h.sdkReady; return { Player } },
     onState: value => states.push(value), onEnd: value => ended.push(value), onError: error => errors.push(error) })
   t.after(() => h.client.dispose())
   return Object.assign(h, { calls, errors, states, ended, account, popup, send(overrides = {}) {
@@ -181,4 +181,41 @@ test('a relinked track is accepted and an inherited repeat ends the one-track au
   await flush()
   assert.deepEqual(h.ended.map(event => event.reason), ['end'])
   assert.equal(h.pauses, 1)
+})
+
+test('concurrent SDK token requests share a fetch and disposal rejects its late result', async t => {
+  const h = createHarness(t)
+  await h.client.connect()
+  const response = Promise.withResolvers()
+  h.tokenResponse = response.promise
+  const received = []
+
+  h.player.config.getOAuthToken(value => received.push(value))
+  h.player.config.getOAuthToken(value => received.push(value))
+  await flush()
+  assert.equal(h.calls.filter(path => path === '/spotify/token').length, 1)
+
+  h.client.dispose()
+  response.resolve({ accessToken: 'expired-session-token', expiresIn: 3600 })
+  await flush()
+
+  assert.deepEqual(received, [])
+  assert.deepEqual(h.errors, [])
+  assert.equal(h.player.disconnected, true)
+})
+
+test('disconnect during SDK loading cannot recreate the previous device', async t => {
+  const h = createHarness(t)
+  const sdk = Promise.withResolvers()
+  h.sdkReady = sdk.promise
+  const connecting = h.client.connect()
+  await flush()
+
+  await h.client.disconnect()
+  sdk.resolve()
+
+  await assert.rejects(connecting, { code: 'cancelled' })
+  assert.equal(h.player, undefined)
+  assert.equal(h.client.getState().deviceId, null)
+  assert.deepEqual(h.errors, [])
 })

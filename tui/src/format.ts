@@ -3,7 +3,9 @@ import type { TrackDisplay } from "./types/tui"
 
 // Keep terminal output on a single line and remove embedded control sequences.
 export function singleLine(value: string): string {
-  return Bun.stripANSI(value).replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim()
+  return Bun.stripANSI(value)
+    .replace(/[\p{Cc}\u2028\u2029]+/gu, " ")
+    .trim()
 }
 
 export function errorMessage(error: unknown): string {
@@ -21,7 +23,11 @@ export function duration(seconds?: number) {
   return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`
 }
 
-export function countLabel(count: number, singular: string, plural = `${singular}s`) {
+export function countLabel(
+  count: number,
+  singular: string,
+  plural = `${singular}s`,
+) {
   return `${count} ${count === 1 ? singular : plural}`
 }
 
@@ -35,6 +41,9 @@ export function trackDisplay(track: Track): TrackDisplay {
     artist: singleLine(track.artist),
     album: track.album ? `Album  ${singleLine(track.album)}` : undefined,
     genre: track.genre ? `Genre  ${singleLine(track.genre)}` : undefined,
-    duration: track.duration === undefined ? undefined : `Time   ${duration(track.duration)}`,
+    duration:
+      track.duration === undefined
+        ? undefined
+        : `Time   ${duration(track.duration)}`,
   }
 }

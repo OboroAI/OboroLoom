@@ -9,6 +9,7 @@ export function lastfmParams(config, params) {
     ...(config.sessionKey && { sk: config.sessionKey }),
     ...params,
   }
+
   const signature =
     Object.keys(data)
       .sort()
@@ -40,6 +41,7 @@ export function listenAccounts(directory, config = {}, fetchImpl = fetch) {
       [provider === 'lastfm' ? 'sessionKey' : 'token']: row.credential,
     }
   }
+
   function providers() {
     return ['listenbrainz', 'lastfm']
       .map(p => [p, effective(p)])
@@ -51,6 +53,7 @@ export function listenAccounts(directory, config = {}, fetchImpl = fetch) {
             : c.token),
       )
   }
+
   function save(provider, token, name) {
     db.prepare('INSERT OR REPLACE INTO accounts VALUES (?,?,?)').run(
       provider,
@@ -58,6 +61,7 @@ export function listenAccounts(directory, config = {}, fetchImpl = fetch) {
       name,
     )
   }
+
   function status() {
     const connected = new Set(providers().map(([p]) => p))
     return {
@@ -70,6 +74,7 @@ export function listenAccounts(directory, config = {}, fetchImpl = fetch) {
       },
     }
   }
+
   async function lastfm(method, params = {}) {
     const base = config.lastfm
     if (!base?.apiKey || !base.sharedSecret)
@@ -92,6 +97,7 @@ export function listenAccounts(directory, config = {}, fetchImpl = fetch) {
       )
     return data
   }
+
   async function connectListenBrainz(value) {
     if (typeof value !== 'string' || !value.trim() || value.length > 256)
       throw fail(400, 'Укажите пользовательский токен ListenBrainz.')
@@ -104,6 +110,7 @@ export function listenAccounts(directory, config = {}, fetchImpl = fetch) {
     save('listenbrainz', token, result.user_name || '')
     return status()
   }
+
   async function startLastFm() {
     const { token } = await lastfm('auth.getToken')
     if (!token) throw fail(502, 'Last.fm did not issue a token')
@@ -111,6 +118,7 @@ export function listenAccounts(directory, config = {}, fetchImpl = fetch) {
     const params = new URLSearchParams({ api_key: config.lastfm.apiKey, token })
     return { authorizeUrl: 'https://www.last.fm/api/auth/?' + params }
   }
+
   async function finishLastFm() {
     const { token } = pending
     const { session } = await lastfm('auth.getSession', { token })
@@ -120,6 +128,7 @@ export function listenAccounts(directory, config = {}, fetchImpl = fetch) {
     save('lastfm', session.key, session.name || '')
     return status()
   }
+
   return {
     providers,
     status,

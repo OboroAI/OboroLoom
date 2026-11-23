@@ -10,3 +10,13 @@ export const SPOTIFY_METHODS = {
   '/play': 'POST',
   '/disconnect': 'DELETE',
 }
+
+export const SPOTIFY_LIMITS = {
+  accessTokens: 1000,
+  pendingAuthorizations: 1000,
+  rateKeys: 2000,
+  requests: 60,
+  refreshMarginMs: 45_000,
+  rateWindowMs: 60_000,
+  authorizationMs: 600_000,
+}

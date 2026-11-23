@@ -12,15 +12,23 @@ export function subsonicServerUrl(value) {
     base.hash ||
     !(base.protocol === 'https:' || (loopback && base.protocol === 'http:'))
   ) {
-    throw new Error('Use an HTTPS server URL or HTTP on loopback, and separate account credentials')
+    throw new Error(
+      'Use an HTTPS server URL or HTTP on loopback, and separate account credentials',
+    )
   }
+
   return base
 }
 
 export function createSubsonicClient(config, options) {
   const api = createTransport('Navidrome', options)
   function endpoint(name, params) {
-    if (!config.enabled || !config.url || !config.username || !config.password) {
+    if (
+      !config.enabled ||
+      !config.url ||
+      !config.username ||
+      !config.password
+    ) {
       throw new Error('Navidrome requires a server URL, username and password')
     }
     const base = subsonicServerUrl(config.url)
@@ -38,12 +46,15 @@ export function createSubsonicClient(config, options) {
       ...params,
     })
   }
+
   return {
     async call(name, params, signal) {
       const json = await api.json(endpoint(name, params), { signal })
       const response = json?.['subsonic-response']
       if (response?.status !== 'ok')
-        throw new Error(`Navidrome ${name} failed (code ${Number(response?.error?.code) || 'unknown'})`)
+        throw new Error(
+          `Navidrome ${name} failed (code ${Number(response?.error?.code) || 'unknown'})`,
+        )
       return response
     },
     async stream(id, signal) {

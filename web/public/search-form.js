@@ -121,5 +121,6 @@ export function searchForm(player, setup) {
     for (const option of el('model').options)
       if (option.value) option.disabled = true
   }
+
   return { input, restore }
 }

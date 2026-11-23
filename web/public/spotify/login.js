@@ -1,7 +1,14 @@
 // Adapted from Navidrome Studio. See licenses/Studio-GPL-3.0.txt.
-import { failure } from './constants/client.js'
+import { failure } from './errors.js'
 
-export function createSpotifyLogin({ windowObject, post, status, connect, report, assertAlive }) {
+export function createSpotifyLogin({
+  windowObject,
+  post,
+  status,
+  connect,
+  report,
+  assertAlive,
+}) {
   let loginTask, cancelLogin, popupWindow
   let popupOwner = 0
   const closePopup = (popup, owner) => {
@@ -14,6 +21,7 @@ export function createSpotifyLogin({ windowObject, post, status, connect, report
     popup.close()
     if (popupWindow === popup) popupWindow = null
   }
+
   const openPopup = (owner = 0) => {
     if (popupWindow && !popupWindow.closed) {
       popupOwner = owner
@@ -34,7 +42,8 @@ export function createSpotifyLogin({ windowObject, post, status, connect, report
     popupOwner = owner
     return popup
   }
-  const loginWithPopup = (popup) => {
+
+  const loginWithPopup = popup => {
     if (loginTask) return loginTask
     if (!popup)
       return Promise.reject(
@@ -53,14 +62,14 @@ export function createSpotifyLogin({ windowObject, post, status, connect, report
         popup.close()
         if (popupWindow === popup) popupWindow = null
       }
-      const done = (error) => {
+      const done = error => {
         if (settled) return
         settled = true
         cleanup()
         if (error) reject(error)
         else resolve()
       }
-      const message = (event) => {
+      const message = event => {
         if (
           event.origin !== windowObject.location.origin ||
           event.source !== popup ||
@@ -129,19 +138,28 @@ export function createSpotifyLogin({ windowObject, post, status, connect, report
       .catch(() => {})
     return task
   }
+
   const login = () => {
     try {
       assertAlive()
       if (loginTask) return loginTask
-      return loginWithPopup(openPopup()).catch((error) => {
+      return loginWithPopup(openPopup()).catch(error => {
         throw report(error)
       })
     } catch (error) {
       return Promise.reject(report(error))
     }
   }
-  return { openPopup, closePopup, loginWithPopup, login,
+
+  return {
+    openPopup,
+    closePopup,
+    loginWithPopup,
+    login,
     pending: () => loginTask,
-    cancel() { cancelLogin?.(); closePopup(popupWindow, popupOwner) },
+    cancel() {
+      cancelLogin?.()
+      closePopup(popupWindow, popupOwner)
+    },
   }
 }

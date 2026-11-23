@@ -11,7 +11,13 @@ function validateManifest(manifest) {
     throw new Error('Unsupported open audio manifest')
   const records = new Map()
   for (const row of manifest.recordings) {
-    const required = [row.id, row.title, row.artist, row.license, row.attribution]
+    const required = [
+      row.id,
+      row.title,
+      row.artist,
+      row.license,
+      row.attribution,
+    ]
     if (
       !required.every(value => typeof value === 'string' && value.trim()) ||
       !publicLink(row.audioUrl) ||
@@ -27,6 +33,7 @@ function validateManifest(manifest) {
     if (records.has(id)) throw new Error('Duplicate open audio ID')
     records.set(id, row)
   }
+
   return records
 }
 
@@ -94,37 +101,60 @@ export function createOpenAudio(config = {}, options) {
       totalBytes += bytes.length
     }
   }
+
   async function catalog() {
     if (!config.enabled) throw new Error('Open audio is disabled')
     if (!records) {
-      const file = config.manifest || new URL('../../examples/demo/open-audio.json', import.meta.url)
+      const file =
+        config.manifest ||
+        new URL('../../examples/demo/open-audio.json', import.meta.url)
       records = validateManifest(
-        typeof file === 'object' && !(file instanceof URL) ? file : JSON.parse(await readFile(file, 'utf8')),
+        typeof file === 'object' && !(file instanceof URL)
+          ? file
+          : JSON.parse(await readFile(file, 'utf8')),
       )
     }
     return records
   }
+
   async function readAudio(track, { signal, playback = false } = {}) {
     signal?.throwIfAborted()
     const record = (await catalog()).get(track.audioSourceId ?? track.id)
-    if (!record || record[playback ? 'allowPlayback' : 'allowAnalysis'] !== true) return null
+    if (
+      !record ||
+      record[playback ? 'allowPlayback' : 'allowAnalysis'] !== true
+    )
+      return null
     const cached = cache.get(record.sha256)
     if (cached) return Buffer.from(cached)
-    const bytes = await api.bytes(record.audioUrl, { signal, limit: MAX_AUDIO_BYTES })
-    if (!formatAllowed(bytes) || createHash('sha256').update(bytes).digest('hex') !== record.sha256) {
-      throw new Error('Open audio format or SHA-256 differs from the approved manifest')
+    const bytes = await api.bytes(record.audioUrl, {
+      signal,
+      limit: MAX_AUDIO_BYTES,
+    })
+    if (
+      !formatAllowed(bytes) ||
+      createHash('sha256').update(bytes).digest('hex') !== record.sha256
+    ) {
+      throw new Error(
+        'Open audio format or SHA-256 differs from the approved manifest',
+      )
     }
     remember(record.sha256, bytes)
     return Buffer.from(bytes)
   }
+
   return {
     readAudio,
     check: async signal => {
       const [entry] = (await catalog()).entries()
       if (!entry) throw new Error('Open audio manifest is empty')
       const track = asTrack(...entry)
-      const bytes = await readAudio(track, { signal, playback: !track.hasAudio })
-      if (!bytes) throw new Error('The first entry has no permitted audio access')
+      const bytes = await readAudio(track, {
+        signal,
+        playback: !track.hasAudio,
+      })
+      if (!bytes)
+        throw new Error('The first entry has no permitted audio access')
       return 'Open audio manifest and first recording verified'
     },
     async search({ query, explicitGenre, seed, acoustic, limit, signal }) {
@@ -133,10 +163,17 @@ export function createOpenAudio(config = {}, options) {
         .split(/\s+/)
         .map(normalizedName)
         .filter(Boolean)
-      const tracks = Array.from(await catalog(), ([id, record]) => asTrack(id, record))
+      const tracks = Array.from(await catalog(), ([id, record]) =>
+        asTrack(id, record),
+      )
         .map(track => {
-          const name = normalizedName([track.artist, track.title, track.genre, track.album].join(' '))
-          return { track, score: terms.filter(term => name.includes(term)).length }
+          const name = normalizedName(
+            [track.artist, track.title, track.genre, track.album].join(' '),
+          )
+          return {
+            track,
+            score: terms.filter(term => name.includes(term)).length,
+          }
         })
         .filter(row => !terms.length || acoustic || row.score > 0)
         .sort((a, b) => b.score - a.score)

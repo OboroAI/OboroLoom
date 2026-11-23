@@ -62,7 +62,7 @@ class HttpServerTests(unittest.TestCase):
             )
             self.assertEqual(status, 400)
 
-        self.assertIsNone(self.engine._torch)
+        self.assertIsNone(self.engine.runtime._torch)
 
     def test_rejects_large_content_length_before_reading(self):
         status, _ = self.request(

@@ -7,7 +7,14 @@ export function createFooterState(options: FooterOptions) {
   const quitLabel = () => options.t("Quit")
 
   return {
-    settingsLabel, helpLabel, quitLabel,
-    showSettings: () => options.width() >= settingsLabel().length + helpLabel().length + quitLabel().length + layout.footerActionsPadding,
+    settingsLabel,
+    helpLabel,
+    quitLabel,
+    showSettings: () =>
+      options.width() >=
+      settingsLabel().length +
+        helpLabel().length +
+        quitLabel().length +
+        layout.footerActionsPadding,
   }
 }

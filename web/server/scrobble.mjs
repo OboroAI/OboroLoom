@@ -12,6 +12,7 @@ async function deliver(provider, config, event, fetchImpl) {
     track: track.title,
     ...(track.album && { album: track.album }),
   }
+
   const transport = createTransport(provider, { fetchImpl })
   if (provider === 'lastfm') {
     const data = await transport.json('https://ws.audioscrobbler.com/2.0/', {
@@ -80,6 +81,7 @@ export function createScrobbler({ directory, config = {}, fetchImpl = fetch }) {
     })
     return busy
   }
+
   const timer = setInterval(() => void flush(), 60000)
   timer.unref()
   return {

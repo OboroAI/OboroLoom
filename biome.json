@@ -6,7 +6,13 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**/*.mjs", "**/*.ts", "**/*.tsx", "web/public/**/*.js", "web/public/**/*.css"]
+    "includes": [
+      "**/*.mjs",
+      "**/*.ts",
+      "**/*.tsx",
+      "web/public/**/*.js",
+      "web/public/**/*.css"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
@@ -25,18 +31,28 @@
     "rules": {
       "preset": "none",
       "complexity": {
-        "noExcessiveCognitiveComplexity": "warn"
+        "noExcessiveCognitiveComplexity": "error"
+      },
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "noUndeclaredVariables": "error"
       }
     }
   },
   "overrides": [
     {
-      "includes": ["tui/**"],
+      "includes": [
+        "tui/**"
+      ],
       "javascript": {
         "formatter": {
           "arrowParentheses": "always",
           "quoteStyle": "double"
-        }
+        },
+        "globals": [
+          "Bun"
+        ]
       }
     }
   ]

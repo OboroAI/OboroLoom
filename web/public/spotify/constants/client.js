@@ -7,5 +7,15 @@ export const reconnectErrors = new Set([
   'spotify_missing_scopes',
   'missing_scopes',
 ])
-export const failure = (code, message) => Object.assign(new Error(message), { code })
-export const clamp = (value, max = 1) => Math.min(max, Math.max(0, value))
+
+export const tokenRefreshMarginMs = 60_000
+export const deviceTimeoutMs = 30_000
+export const playbackStartTimeoutMs = 20_000
+export const playbackPollMs = 1000
+export const seekGraceMs = 3000
+export const sdkErrorEvents = [
+  'initialization_error',
+  'authentication_error',
+  'account_error',
+  'playback_error',
+]

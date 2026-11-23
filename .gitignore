@@ -79,7 +79,6 @@ skills/
 .github/agents/
 
 # Local design context and implementation plans
-/DESIGN.md
 /DISCOVERY_MIGRATION_PLAN.md
 
 # Editor state, tool caches and temporary files

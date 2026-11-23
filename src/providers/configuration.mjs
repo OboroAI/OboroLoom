@@ -13,7 +13,9 @@ import { createNavidrome } from './navidrome.mjs'
 import { createOpenAudio } from './open-audio.mjs'
 import { createSpotifyLinks } from './spotify-links.mjs'
 
-export async function loadProviderConfig(path = process.env.OBORO_PROVIDERS_FILE) {
+export async function loadProviderConfig(
+  path = process.env.OBORO_PROVIDERS_FILE,
+) {
   if (!path) return {}
   return resolveProviderConfig(await readProviderConfig(path), path)
 }
@@ -32,16 +34,24 @@ export async function readProviderConfig(path) {
 }
 
 export function resolveProviderConfig(config, path) {
-  if (typeof config.openAudio?.manifest !== 'string' || !config.openAudio.manifest) return config
+  if (
+    typeof config.openAudio?.manifest !== 'string' ||
+    !config.openAudio.manifest
+  )
+    return config
 
   return {
     ...config,
-    openAudio: { ...config.openAudio, manifest: resolve(dirname(path), config.openAudio.manifest) },
+    openAudio: {
+      ...config.openAudio,
+      manifest: resolve(dirname(path), config.openAudio.manifest),
+    },
   }
 }
 
 export function createProviderSuite(config = {}, options = {}) {
-  const lbEnabled = config.listenbrainz !== false && config.listenbrainz?.enabled !== false
+  const lbEnabled =
+    config.listenbrainz !== false && config.listenbrainz?.enabled !== false
   const musicbrainz = createMusicBrainz(options)
   const acoustid = createAcoustId(config.acoustid, options)
   const listenbrainz = createListenBrainz({
@@ -49,9 +59,12 @@ export function createProviderSuite(config = {}, options = {}) {
     enabled: lbEnabled,
     resolveSeed: async (seed, signal) => {
       const enriched = await musicbrainz.resolve(seed, signal)
-      return recordingId(enriched) ? enriched : acoustid.resolve(enriched, signal)
+      return recordingId(enriched)
+        ? enriched
+        : acoustid.resolve(enriched, signal)
     },
   })
+
   const lb = createDiscoveryProviders({ listenbrainz })
   const navidrome = createNavidrome(config.navidrome, options)
   const lastfm = createLastFm(config.lastfm, options)
@@ -127,7 +140,9 @@ export function createProviderSuite(config = {}, options = {}) {
         'navidrome',
         'Navidrome',
         config.navidrome,
-        config.navidrome?.url && config.navidrome?.username && config.navidrome?.password,
+        config.navidrome?.url &&
+          config.navidrome?.username &&
+          config.navidrome?.password,
         'library',
         'subsonic',
         true,
@@ -142,17 +157,23 @@ export function createProviderSuite(config = {}, options = {}) {
       return navidrome.readAudio(track, options)
     return Promise.resolve(null)
   }
+
   return {
     online: {
       async search(input = {}) {
-        const active = list.filter(provider => provider.status.enabled && provider.search)
-        const responses = await Promise.allSettled(active.map(provider => provider.search(input)))
+        const active = list.filter(
+          provider => provider.status.enabled && provider.search,
+        )
+        const responses = await Promise.allSettled(
+          active.map(provider => provider.search(input)),
+        )
         input.signal?.throwIfAborted()
         const warnings = []
         const groups = []
         let resolvedSeed
         for (const response of responses) {
-          if (response.status === 'rejected') warnings.push(response.reason.message)
+          if (response.status === 'rejected')
+            warnings.push(response.reason.message)
           else {
             warnings.push(...(response.value.warnings ?? []))
             groups.push(response.value.tracks)
@@ -160,7 +181,10 @@ export function createProviderSuite(config = {}, options = {}) {
           }
         }
         return {
-          tracks: interleave(groups).slice(0, boundedLimit(input.limit) * (groups.length || 1)),
+          tracks: interleave(groups).slice(
+            0,
+            boundedLimit(input.limit) * (groups.length || 1),
+          ),
           warnings,
           resolvedSeed,
           providers: active.map(provider => provider.status),
@@ -180,13 +204,23 @@ export function createProviderSuite(config = {}, options = {}) {
     status: () => list.map(provider => ({ ...provider.status })),
     async check(id, { signal, allowDisabled = false } = {}) {
       const provider = list.find(
-        value => value.status.id === id || (id === 'openAudio' && value.status.id === 'open-audio'),
+        value =>
+          value.status.id === id ||
+          (id === 'openAudio' && value.status.id === 'open-audio'),
       )
       if (!provider) throw new Error('Unknown provider')
-      if (!provider.status.enabled && !allowDisabled) throw new Error('Provider is disabled')
+      if (!provider.status.enabled && !allowDisabled)
+        throw new Error('Provider is disabled')
       if (!provider.status.configured)
-        throw new Error(`${provider.status.name} credentials or settings are incomplete`)
-      return checkProviderConnection(provider.status.id, config, options, signal)
+        throw new Error(
+          `${provider.status.name} credentials or settings are incomplete`,
+        )
+      return checkProviderConnection(
+        provider.status.id,
+        config,
+        options,
+        signal,
+      )
     },
   }
 }

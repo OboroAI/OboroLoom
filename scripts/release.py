@@ -43,6 +43,7 @@ def source_files(root: Path) -> list[Path]:
         "tui/bun.lock",
         "tui/bunfig.toml",
         "tui/tsconfig.json",
+        "tui/scripts/**/*.mjs",
         "tui/src/**/*.ts",
         "tui/src/**/*.tsx",
         "tui/fixtures/*.json",

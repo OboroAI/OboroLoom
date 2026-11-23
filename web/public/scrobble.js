@@ -1,4 +1,4 @@
-import { el, api, post, task, tell, link, button } from './ui.js'
+import { el, api, post, tell, link, button } from './ui.js'
 export async function listenSettings(setup) {
   const wrap = el('scrobbling'),
     status = await api('/listen/accounts')

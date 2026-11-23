@@ -1,6 +1,6 @@
 {
   "name": "oboro-loom",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "bin": { "oboro-loom": "./src/cli.ts" },
@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "bun src/cli.ts",
     "typecheck": "tsc --noEmit",
+    "check:architecture": "bun scripts/check-architecture.mjs",
     "test": "bun test"
   },
   "dependencies": {

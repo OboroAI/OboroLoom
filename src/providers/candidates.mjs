@@ -26,10 +26,19 @@ export function interleave(groups) {
   for (let i = 0; i < count; i++) {
     for (const group of groups) if (group[i]) output.push(group[i])
   }
+
   return output
 }
 
-export function providerStatus(id, name, config, configured, role, authentication, audio = false) {
+export function providerStatus(
+  id,
+  name,
+  config,
+  configured,
+  role,
+  authentication,
+  audio = false,
+) {
   return {
     id,
     name,

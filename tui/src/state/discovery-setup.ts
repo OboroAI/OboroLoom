@@ -1,14 +1,26 @@
 import { createMemo, createSignal, onCleanup } from "solid-js"
 import type { Accessor } from "solid-js"
-import { audioRuntime, prepareWeights, verifyLocalAnalyzer } from "../audio-setup"
+import {
+  audioRuntime,
+  prepareWeights,
+  verifyLocalAnalyzer,
+} from "../audio-setup"
 import { modelChoices, searchDepths } from "../constants/discovery"
 import { errorMessage, singleLine } from "../format"
 import type { MusicCore } from "../types/core"
-import type { DiscoveryModel, DiscoverySettings } from "../types/discovery"
-import type { SetupArea, SetupJob, Tab } from "../types/tui"
+import type {
+  DiscoveryModel,
+  DiscoverySettings,
+  DiscoveryToggle,
+} from "../types/discovery"
+import type { Tab } from "../types/tui"
+import type { SetupArea, SetupJob } from "../types/setup"
 
-export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: MusicCore) => void,
-  blocked: () => boolean) {
+export function createDiscoverySetup(
+  core: Accessor<MusicCore>,
+  apply: (next: MusicCore) => void,
+  blocked: () => boolean,
+) {
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string>()
   const [job, setJob] = createSignal<SetupJob>()
@@ -17,14 +29,18 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
   const runtime = createMemo(() => audioRuntime(settings()))
   const activeModel = () => settings().model
   const usesModel = () => activeModel() !== "metadata"
-  const modelLabel = () => modelChoices.find(({ id }) => id === activeModel())?.label
+  const modelLabel = () =>
+    modelChoices.find(({ id }) => id === activeModel())?.label
   const clearAudio = () => setAudioMessage("")
   const canConfigure = () => !saving() && !blocked()
   const canRunJob = () => !job() && canConfigure()
 
   onCleanup(() => job()?.controller.abort())
 
-  async function save(load: () => Promise<MusicCore>, report: (error?: string) => void = setError) {
+  async function save(
+    load: () => Promise<MusicCore>,
+    report: (error?: string) => void = setError,
+  ) {
     if (!canConfigure()) return
 
     setSaving(true)
@@ -41,21 +57,27 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
   }
 
   async function configure(patch: Partial<DiscoverySettings>) {
-    if (await save(() => core().configure(patch)) && patch.model) clearAudio()
+    if ((await save(() => core().configure(patch))) && patch.model) clearAudio()
   }
 
   const selectModel = (model: DiscoveryModel) => {
     if (job()?.area === "Model") return
 
-    if (model !== activeModel() || core().discovery.error) void configure({ model })
+    if (model !== activeModel() || core().discovery.error)
+      void configure({ model })
   }
+
   const cycleDepth = () => {
     const index = searchDepths.indexOf(settings().depth)
     void configure({ depth: searchDepths[(index + 1) % searchDepths.length] })
   }
 
-  async function run(area: SetupArea, label: string, task: (signal: AbortSignal) => Promise<string>,
-    report: (message: string) => void = setAudioMessage) {
+  async function run(
+    area: SetupArea,
+    label: string,
+    task: (signal: AbortSignal) => Promise<string>,
+    report: (message: string) => void = setAudioMessage,
+  ) {
     if (!canRunJob()) return
 
     const controller = new AbortController()
@@ -76,17 +98,25 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
   const verifyModel = () => {
     const model = activeModel()
     if (model !== "metadata") {
-      return run("Model", "Checking model and decoder…", (signal) => verifyLocalAnalyzer(settings(), model, signal))
+      return run("Model", "Checking model and decoder…", (signal) =>
+        verifyLocalAnalyzer(settings(), model, signal),
+      )
     }
   }
+
   const downloadWeights = () => {
     const model = activeModel()
     if (model !== "metadata") {
-      return run("Model", "Preparing model weights…", (signal) => prepareWeights(settings(), model, signal))
+      return run("Model", "Preparing model weights…", (signal) =>
+        prepareWeights(settings(), model, signal),
+      )
     }
   }
+
   const downloadTranslator = () =>
-    run("Model", "Preparing Russian translator…", (signal) => prepareWeights(settings(), "translator", signal))
+    run("Model", "Preparing Russian translator…", (signal) =>
+      prepareWeights(settings(), "translator", signal),
+    )
 
   function cancel(tab: Tab) {
     const active = job()
@@ -98,18 +128,40 @@ export function createDiscoverySetup(core: Accessor<MusicCore>, apply: (next: Mu
   }
 
   return {
-    saving, settings, configure, save, run, audioMessage, selectModel, cycleDepth,
-    verifyModel, downloadWeights, downloadTranslator, activeModel, usesModel, modelLabel, cancel, clearAudio,
+    togglePreference: (key: DiscoveryToggle) =>
+      configure({ [key]: !settings()[key] }),
+    saving,
+    settings,
+    configure,
+    save,
+    run,
+    audioMessage,
+    selectModel,
+    cycleDepth,
+    verifyModel,
+    downloadWeights,
+    downloadTranslator,
+    activeModel,
+    usesModel,
+    modelLabel,
+    cancel,
+    clearAudio,
     error: () => error() ?? core().discovery.error,
     running: (area: SetupArea) => job()?.area === area,
-    canConfigure, canRunJob,
+    canConfigure,
+    canRunJob,
     waitingForAudio: () => usesModel() && !core().hasAudio,
     depthLabel: () => `d Depth · ${settings().depth}`,
     runtimeRows: createMemo(() => {
       const { python, modelCache, device, ffmpeg, ffprobe } = runtime()
 
-      return [`Python · ${singleLine(python)}`, `Weights · ${singleLine(modelCache)}`,
-        `Device · ${singleLine(device)}`, `FFmpeg · ${singleLine(ffmpeg)}`, `ffprobe · ${singleLine(ffprobe)}`]
+      return [
+        `Python · ${singleLine(python)}`,
+        `Weights · ${singleLine(modelCache)}`,
+        `Device · ${singleLine(device)}`,
+        `FFmpeg · ${singleLine(ffmpeg)}`,
+        `ffprobe · ${singleLine(ffprobe)}`,
+      ]
     }),
   }
 }

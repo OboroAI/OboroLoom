@@ -9,12 +9,14 @@ export function createJobs() {
       if (job.finished && job.finished < Date.now() - JOB_LIMITS.ttl)
         jobs.delete(id)
   }
+
   function get(owner, id) {
     prune()
     const job = jobs.get(id)
     if (job?.owner !== owner) throw fail(404, 'Search not found')
     return job
   }
+
   return {
     start(owner, run) {
       prune()

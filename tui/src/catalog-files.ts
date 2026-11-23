@@ -1,12 +1,31 @@
 import { withWriter } from "../../src/storage/lock.mjs"
 import { randomUUID } from "node:crypto"
-import { chmod, lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
+import {
+  chmod,
+  lstat,
+  mkdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
-import { catalogDirectoryName, catalogPathSetting, defaultCatalogName } from "./constants/catalog"
+import {
+  catalogDirectoryName,
+  catalogPathSetting,
+  defaultCatalogName,
+} from "./constants/catalog"
 
 function hasCode(error: unknown, code: string) {
-  return typeof error === "object" && error !== null && "code" in error && error.code === code
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === code
+  )
 }
 
 export function isMissingFile(error: unknown) {
@@ -14,7 +33,10 @@ export function isMissingFile(error: unknown) {
 }
 
 export function configDirectory() {
-  return resolve(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), catalogDirectoryName)
+  return resolve(
+    process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
+    catalogDirectoryName,
+  )
 }
 
 export function defaultCatalogPath() {
@@ -64,10 +86,14 @@ export function clearCatalogPathSetting() {
   return rm(join(configDirectory(), catalogPathSetting), { force: true })
 }
 
-export async function updateCatalogFile(path: string, update: () => Promise<string>) {
+export async function updateCatalogFile(
+  path: string,
+  update: () => Promise<string>,
+) {
   const existing = await lstat(path).catch((error) => {
     if (!isMissingFile(error)) throw error
   })
+
   const target = existing?.isSymbolicLink() ? await realpath(path) : path
   await withWriter(target, async () => {
     const mode = target === path ? existing?.mode : (await stat(target)).mode

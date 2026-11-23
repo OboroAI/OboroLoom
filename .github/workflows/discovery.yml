@@ -32,7 +32,10 @@ jobs:
         run: if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
       - run: node scripts/smoke-install.mjs --audio
       - run: npm run lint
+      - run: npm run format:check -- src tui/src web
       - run: bun run typecheck
+        working-directory: tui
+      - run: bun run check:architecture
         working-directory: tui
       - run: node --test
         env:
@@ -42,7 +45,7 @@ jobs:
         shell: bash
         run: |
           chrome_path="$(command -v google-chrome || command -v chromium)"
-          OBORO_CHROME="$chrome_path" node --test test/discovery-browser.test.mjs test/devices-browser.test.mjs
+          OBORO_CHROME="$chrome_path" node --test test/*browser.test.mjs
       - if: runner.os != 'Windows'
         run: bun test
         working-directory: tui

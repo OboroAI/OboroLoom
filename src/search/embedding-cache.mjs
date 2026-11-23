@@ -1,10 +1,15 @@
 import { createHash } from 'node:crypto'
 import { readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { defaultEmbeddingCache, EMBEDDING_CACHE_BYTES, EMBEDDING_ENTRY_BYTES } from '../constants/storage.mjs'
+import {
+  defaultEmbeddingCache,
+  EMBEDDING_CACHE_BYTES,
+  EMBEDDING_ENTRY_BYTES,
+} from '../constants/storage.mjs'
 import { readJson, writeJson } from '../storage/json.mjs'
 
-const hash = key => createHash('sha256').update(JSON.stringify(key)).digest('hex')
+const hash = key =>
+  createHash('sha256').update(JSON.stringify(key)).digest('hex')
 
 async function prune(directory, maxBytes) {
   const files = []
@@ -22,21 +27,27 @@ async function prune(directory, maxBytes) {
   for (const file of files.sort((a, b) => a.time - b.time)) {
     await rm(file.path, { force: true })
     size -= file.size
-    if (size <= maxBytes * .9) break
+    if (size <= maxBytes * 0.9) break
   }
 }
 
 // Directory is dedicated to derived data. An inaccessible cache never prevents inference.
-export function createEmbeddingCache({ directory = defaultEmbeddingCache(), maxBytes = EMBEDDING_CACHE_BYTES } = {}) {
+export function createEmbeddingCache({
+  directory = defaultEmbeddingCache(),
+  maxBytes = EMBEDDING_CACHE_BYTES,
+} = {}) {
   let bytesUntilTrim = 0
   let maintenance = Promise.resolve()
   async function trim(bytes) {
     bytesUntilTrim -= bytes
     if (bytesUntilTrim > 0) return
-    bytesUntilTrim = Math.min(4 * EMBEDDING_ENTRY_BYTES, maxBytes * .05)
-    maintenance = maintenance.catch(() => {}).then(() => prune(directory, maxBytes))
+    bytesUntilTrim = Math.min(4 * EMBEDDING_ENTRY_BYTES, maxBytes * 0.05)
+    maintenance = maintenance
+      .catch(() => {})
+      .then(() => prune(directory, maxBytes))
     await maintenance
   }
+
   return {
     async get(key, validate) {
       if (!directory) return
@@ -45,8 +56,14 @@ export function createEmbeddingCache({ directory = defaultEmbeddingCache(), maxB
         const info = await stat(path)
         if (info.size > EMBEDDING_ENTRY_BYTES) return
         const entry = await readJson(path)
-        if (entry.version === 1 && JSON.stringify(entry.key) === JSON.stringify(key)) return validate(entry.value)
-      } catch { /* Miss on corruption, eviction or unavailable storage. */ }
+        if (
+          entry.version === 1 &&
+          JSON.stringify(entry.key) === JSON.stringify(key)
+        )
+          return validate(entry.value)
+      } catch {
+        /* Miss on corruption, eviction or unavailable storage. */
+      }
     },
     async put(key, value, signal) {
       if (!directory) return

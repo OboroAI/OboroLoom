@@ -15,7 +15,11 @@ export function modelCheckAudio() {
   wav.write("data", 36)
   wav.writeUInt32LE(rate * 2, 40)
   for (let sample = 0; sample < rate; sample++) {
-    wav.writeInt16LE(Math.round(Math.sin(sample / rate * 440 * 2 * Math.PI) * 4096), 44 + sample * 2)
+    wav.writeInt16LE(
+      Math.round(Math.sin((sample / rate) * 440 * 2 * Math.PI) * 4096),
+      44 + sample * 2,
+    )
   }
+
   return wav
 }

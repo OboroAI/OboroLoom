@@ -19,6 +19,7 @@ export async function api(path, options = {}) {
     ...options,
     headers: { 'Content-Type': 'application/json', ...options.headers },
   })
+
   const data = await res.json()
   if (!res.ok)
     throw Object.assign(new Error(data.error || res.statusText), {
@@ -47,6 +48,7 @@ export function link(url, name) {
   } catch {
     return
   }
+
   const a = label(name, 'a')
   a.href = url
   a.target = '_blank'

@@ -3,7 +3,12 @@ function embeddingError(message) {
 }
 
 export function cosine(a, b) {
-  if (!Array.isArray(a) || !Array.isArray(b) || !a.length || a.length !== b.length) {
+  if (
+    !Array.isArray(a) ||
+    !Array.isArray(b) ||
+    !a.length ||
+    a.length !== b.length
+  ) {
     throw embeddingError('Модель вернула несовместимые эмбеддинги.')
   }
 
@@ -22,13 +27,17 @@ export function cosine(a, b) {
     secondNorm += second ** 2
   }
 
-  if (!firstNorm || !secondNorm) throw embeddingError('Модель вернула пустой вектор.')
+  if (!firstNorm || !secondNorm)
+    throw embeddingError('Модель вернула пустой вектор.')
 
   return Math.max(-1, Math.min(1, dot / Math.sqrt(firstNorm * secondNorm)))
 }
 
 export function windowSimilarity(query, candidate) {
-  const centroid = cosine(query.embedding || query.values, candidate.embedding || candidate.values)
+  const centroid = cosine(
+    query.embedding || query.values,
+    candidate.embedding || candidate.values,
+  )
 
   const queryWindows = query.segmentEmbeddings || []
   const candidateWindows = candidate.segmentEmbeddings || []
@@ -36,12 +45,17 @@ export function windowSimilarity(query, candidate) {
 
   // A second matching window reduces the effect of isolated similarities.
   const coverage = candidateWindows.map(segment => {
-    const best = queryWindows.map(window => cosine(window.embedding, segment.embedding))
-      .sort((first, second) => second - first).slice(0, 2)
+    const best = queryWindows
+      .map(window => cosine(window.embedding, segment.embedding))
+      .sort((first, second) => second - first)
+      .slice(0, 2)
     return best.reduce((sum, value) => sum + value, 0) / best.length
   })
 
-  return .65 * centroid + .35 * coverage.reduce((sum, value) => sum + value, 0) / coverage.length
+  return (
+    0.65 * centroid +
+    (0.35 * coverage.reduce((sum, value) => sum + value, 0)) / coverage.length
+  )
 }
 
 export function sharedSimilarity(first, second, keys) {
@@ -50,7 +64,8 @@ export function sharedSimilarity(first, second, keys) {
   for (const key of keys) {
     const a = first[key]
     const b = second[key]
-    if (!a?.version || a.version !== b?.version || !a.values || !b.values) continue
+    if (!a?.version || a.version !== b?.version || !a.values || !b.values)
+      continue
 
     try {
       total += cosine(a.values, b.values)

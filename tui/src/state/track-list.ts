@@ -25,7 +25,10 @@ export function createTrackList(rows: Accessor<Track[]>) {
     const maxTop = Math.max(0, rows().length - capacity)
 
     setTop((current) => {
-      const cursorVisibleTop = Math.max(cursor - capacity + 1, Math.min(current, cursor))
+      const cursorVisibleTop = Math.max(
+        cursor - capacity + 1,
+        Math.min(current, cursor),
+      )
       return Math.min(maxTop, cursorVisibleTop)
     })
   })
@@ -36,7 +39,9 @@ export function createTrackList(rows: Accessor<Track[]>) {
   }
 
   function move(amount: number) {
-    setSelected((index) => Math.max(0, Math.min(rows().length - 1, index + amount)))
+    setSelected((index) =>
+      Math.max(0, Math.min(rows().length - 1, index + amount)),
+    )
   }
 
   function scroll(event: MouseEvent) {
@@ -47,12 +52,20 @@ export function createTrackList(rows: Accessor<Track[]>) {
   const cursorAt = (index: number) => top() + index
 
   return {
-    visibleRows, chosen, details, pageSize, reset, move, scroll,
+    visibleRows,
+    chosen,
+    details,
+    pageSize,
+    reset,
+    move,
+    scroll,
 
     select: (index: number) => setSelected(cursorAt(index)),
     isSelected: (index: number) => cursorAt(index) === selected(),
 
-    setElement: (node: BoxRenderable) => { list = node },
+    setElement: (node: BoxRenderable) => {
+      list = node
+    },
     measure: () => setPageSize(Math.max(1, list?.height ?? 1)),
   }
 }

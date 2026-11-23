@@ -1,8 +1,16 @@
-import { HISTORY_LIMITS, REQUEST_FIELDS, TRACK_FIELDS } from '../constants/history.mjs'
+import {
+  HISTORY_LIMITS,
+  REQUEST_FIELDS,
+  TRACK_FIELDS,
+} from '../constants/history.mjs'
 import { createIdentityResolver } from './identities.mjs'
 
 const pick = (value, fields) =>
-  Object.fromEntries(fields.filter(key => value?.[key] !== undefined).map(key => [key, value[key]]))
+  Object.fromEntries(
+    fields
+      .filter(key => value?.[key] !== undefined)
+      .map(key => [key, value[key]]),
+  )
 export const trackSnapshot = track => pick(track, TRACK_FIELDS)
 export const requestSnapshot = input => pick(input, REQUEST_FIELDS)
 
@@ -22,9 +30,17 @@ export function writeRating(
   historical = false,
 ) {
   if (historical) {
-    const old = db.prepare('SELECT stamp FROM ratings WHERE identity=?').get(identity)
-    const removed = db.prepare('SELECT stamp FROM rating_removals WHERE identity=?').get(identity)
-    if ((old && (old.stamp ?? -1) >= (stamp ?? -1)) || (removed && removed.stamp >= (stamp ?? -1))) return false
+    const old = db
+      .prepare('SELECT stamp FROM ratings WHERE identity=?')
+      .get(identity)
+    const removed = db
+      .prepare('SELECT stamp FROM rating_removals WHERE identity=?')
+      .get(identity)
+    if (
+      (old && (old.stamp ?? -1) >= (stamp ?? -1)) ||
+      (removed && removed.stamp >= (stamp ?? -1))
+    )
+      return false
   }
   db.prepare('DELETE FROM rating_removals WHERE identity=?').run(identity)
   db.prepare('INSERT OR REPLACE INTO ratings VALUES (?,?,?,?,?,?,?,?)').run(
@@ -57,18 +73,35 @@ export function trim(db) {
 }
 
 export function selectedRecording(db, searchId, trackId) {
-  const hit = db.prepare('SELECT request,results,vectors FROM searches WHERE id=?').get(searchId)
+  const hit = db
+    .prepare('SELECT request,results,vectors FROM searches WHERE id=?')
+    .get(searchId)
   const track = hit && JSON.parse(hit.results).find(item => item.id === trackId)
   if (track) {
     const binding = db
-      .prepare('SELECT identity FROM search_recordings WHERE search_id=? AND track_id=?')
+      .prepare(
+        'SELECT identity FROM search_recordings WHERE search_id=? AND track_id=?',
+      )
       .get(searchId, trackId)
     const identity = binding?.identity ?? createIdentityResolver(db)(track)
-    if (!binding) db.prepare('INSERT INTO search_recordings VALUES (?,?,?)').run(searchId, trackId, identity)
-    return { track, identity, request: hit.request, embeddings: JSON.parse(hit.vectors)[trackId] }
+    if (!binding)
+      db.prepare('INSERT INTO search_recordings VALUES (?,?,?)').run(
+        searchId,
+        trackId,
+        identity,
+      )
+    return {
+      track,
+      identity,
+      request: hit.request,
+      embeddings: JSON.parse(hit.vectors)[trackId],
+    }
   }
+
   const row = db
-    .prepare('SELECT identity,request,track,embeddings FROM ratings WHERE search_id=? AND track_id=?')
+    .prepare(
+      'SELECT identity,request,track,embeddings FROM ratings WHERE search_id=? AND track_id=?',
+    )
     .get(searchId, trackId)
   if (row)
     return {
@@ -77,10 +110,17 @@ export function selectedRecording(db, searchId, trackId) {
       request: row.request,
       embeddings: JSON.parse(row.embeddings),
     }
-  throw Object.assign(new Error('This recording was not shown in that search'), { status: 404 })
+  throw Object.assign(
+    new Error('This recording was not shown in that search'),
+    { status: 404 },
+  )
 }
 
-export function excludedAliases(db, { hideSeen = false, hideKnown = false }, now) {
+export function excludedAliases(
+  db,
+  { hideSeen = false, hideKnown = false },
+  now,
+) {
   const cutoff = now - HISTORY_LIMITS.seenDays * 86400000
   // Shared aliases of incompatible recordings cannot hide both versions.
   return db

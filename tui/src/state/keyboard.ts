@@ -29,7 +29,14 @@ function handleCatalogShortcut(name: string, actions: KeyboardActions) {
 
 function handleFocusKey(key: KeyEvent, actions: KeyboardActions) {
   const editor = actions.setupEditor
-  if (editor.isOpen() && editor.focusedAction() && key.name === "return" && !key.ctrl && !key.meta && !key.super) {
+  if (
+    editor.isOpen() &&
+    editor.focusedAction() &&
+    key.name === "return" &&
+    !key.ctrl &&
+    !key.meta &&
+    !key.super
+  ) {
     key.preventDefault()
     editor.submitFocused()
     return true
@@ -53,7 +60,8 @@ function handleAppShortcut(key: KeyEvent, actions: KeyboardActions) {
   else if (sequence === "?") actions.toggleHelp()
   else if (sequence === "/") actions.focusSearch()
   else if (sequence === "[") actions.navigation.toggle()
-  else if (name === "left" || name === "right") actions.cycle(name === "left" ? -1 : 1)
+  else if (name === "left" || name === "right")
+    actions.cycle(name === "left" ? -1 : 1)
   else return false
 
   key.preventDefault()
@@ -65,12 +73,26 @@ function handleMenuKey(key: KeyEvent, actions: KeyboardActions) {
   if (key.ctrl || key.meta || key.super) return
 
   switch (key.name) {
-    case "up": case "k": actions.navigation.move(-1); break
-    case "down": case "j": actions.navigation.move(1); break
-    case "tab": actions.navigation.move(key.shift ? -1 : 1); break
-    case "left": case "right": actions.navigation.switchGroup(); break
-    case "return": actions.navigation.confirm(); break
-    default: handleAppShortcut(key, actions)
+    case "up":
+    case "k":
+      actions.navigation.move(-1)
+      break
+    case "down":
+    case "j":
+      actions.navigation.move(1)
+      break
+    case "tab":
+      actions.navigation.move(key.shift ? -1 : 1)
+      break
+    case "left":
+    case "right":
+      actions.navigation.switchGroup()
+      break
+    case "return":
+      actions.navigation.confirm()
+      break
+    default:
+      handleAppShortcut(key, actions)
   }
 }
 
@@ -84,13 +106,22 @@ function handleInterrupt(key: KeyEvent, actions: KeyboardActions) {
 }
 
 function handlesTextInput(key: KeyEvent, actions: KeyboardActions) {
-  return actions.setupEditor.isOpen() || actions.editing() || key.ctrl || key.meta || key.super
+  return (
+    actions.setupEditor.isOpen() ||
+    actions.editing() ||
+    key.ctrl ||
+    key.meta ||
+    key.super
+  )
 }
 
 function handleScreenKey(key: KeyEvent, actions: KeyboardActions) {
   if (actions.overlay()) return
 
-  if (handleCatalogShortcut(key.name, actions) || actions.setupShortcut(key.name)) {
+  if (
+    handleCatalogShortcut(key.name, actions) ||
+    actions.setupShortcut(key.name)
+  ) {
     key.preventDefault()
     return
   }

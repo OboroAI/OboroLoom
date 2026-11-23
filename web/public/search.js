@@ -43,6 +43,7 @@ export function discovery({ store, player, row, setup }) {
     el('cancel').hidden = !id
     el('reset').disabled = Boolean(id)
   }
+
   async function watch(id, request, token) {
     const signal = (watching = new AbortController()).signal
     try {
@@ -65,6 +66,7 @@ export function discovery({ store, player, row, setup }) {
       if (token === generation) active(null)
     }
   }
+
   async function cancel(id) {
     try {
       await api('/jobs/' + encodeURIComponent(id), { method: 'DELETE' })
@@ -72,6 +74,7 @@ export function discovery({ store, player, row, setup }) {
       if (error.status !== 404) throw error
     }
   }
+
   function start(request) {
     const token = ++generation
     watching?.abort()
@@ -112,6 +115,7 @@ export function discovery({ store, player, row, setup }) {
     store.set('request', {})
     await form.restore({})
   })
+
   async function init() {
     const token = generation
     const request = store.get('request', {})
@@ -121,5 +125,6 @@ export function discovery({ store, player, row, setup }) {
     }
     await form.restore(request)
   }
+
   return { init, restore: form.restore, start }
 }

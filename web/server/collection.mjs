@@ -8,6 +8,7 @@ export async function openCollection(catalog, config) {
   const suite = createProviderSuite(config, {
     readReferenceAudio: (track, options) => local.readAudio(track, options),
   })
+
   const remote = suite.navidrome
   const isRemote = id => remote && id?.startsWith('navidrome:')
   const tracks = {
@@ -21,5 +22,6 @@ export async function openCollection(catalog, config) {
     },
     browse: options => browseCollection(local, remote, options),
   }
+
   return { tracks, suite, local, remote }
 }

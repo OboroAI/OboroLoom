@@ -12,7 +12,13 @@ const run = promisify(execFile)
 const waitForAcoustId = createRateGate(350)
 
 async function localFingerprint(bytes, signal) {
-  if (!Buffer.isBuffer(bytes) || bytes[sourceWindows] || !bytes.length || bytes.length > MAX_AUDIO_BYTES) return
+  if (
+    !Buffer.isBuffer(bytes) ||
+    bytes[sourceWindows] ||
+    !bytes.length ||
+    bytes.length > MAX_AUDIO_BYTES
+  )
+    return
   const directory = await mkdtemp(join(tmpdir(), 'oboro-fingerprint-'))
   try {
     const path = join(directory, 'recording')
@@ -39,21 +45,39 @@ async function localFingerprint(bytes, signal) {
 export function createAcoustId(config = {}, options = {}) {
   const api = createTransport('AcoustID', options)
   async function check(signal) {
-    if (!config.enabled || !config.clientKey) throw new Error('AcoustID requires an application key')
+    if (!config.enabled || !config.clientKey)
+      throw new Error('AcoustID requires an application key')
     const { synthesizeDemo } = await import('../../examples/demo/generate.mjs')
     const sample = await localFingerprint(synthesizeDemo(), signal)
-    if (!sample?.fingerprint || sample.fingerprint.length > 65536 || !(sample.duration > 0)) {
+    if (
+      !sample?.fingerprint ||
+      sample.fingerprint.length > 65536 ||
+      !(sample.duration > 0)
+    ) {
       throw new Error('fpcalc did not produce a usable audio fingerprint')
     }
     await resolve(sample, signal)
     return 'AcoustID and local fpcalc connected'
   }
+
   async function resolve(seed, signal) {
     if (!config.enabled || !config.clientKey || seed.recordingMbid) return seed
-    const stored = seed.fingerprint && { fingerprint: seed.fingerprint, duration: seed.duration }
+    const stored = seed.fingerprint && {
+      fingerprint: seed.fingerprint,
+      duration: seed.duration,
+    }
     const value =
-      stored || (await localFingerprint(await options.readReferenceAudio?.(seed, { signal }), signal))
-    if (!value?.fingerprint || value.fingerprint.length > 65536 || !(value.duration > 0)) return seed
+      stored ||
+      (await localFingerprint(
+        await options.readReferenceAudio?.(seed, { signal }),
+        signal,
+      ))
+    if (
+      !value?.fingerprint ||
+      value.fingerprint.length > 65536 ||
+      !(value.duration > 0)
+    )
+      return seed
     await waitForAcoustId(signal)
     const data = await api.json('https://api.acoustid.org/v2/lookup', {
       method: 'POST',
@@ -66,7 +90,8 @@ export function createAcoustId(config = {}, options = {}) {
         fingerprint: value.fingerprint,
       }),
     })
-    if (data.status !== 'ok') throw new Error('AcoustID lookup unavailable; check the application key')
+    if (data.status !== 'ok')
+      throw new Error('AcoustID lookup unavailable; check the application key')
     const ids = new Set(
       (data.results ?? [])
         .filter(item => item.score >= 0.9)
@@ -75,5 +100,6 @@ export function createAcoustId(config = {}, options = {}) {
     )
     return ids.size === 1 ? { ...seed, recordingMbid: [...ids][0] } : seed
   }
+
   return { resolve, check }
 }

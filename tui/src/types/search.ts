@@ -1,11 +1,16 @@
 import type { SearchResponse, Track } from "./core"
 import type { DiscoveryModel, SearchDepth } from "./discovery"
-import type { diversities, tempos, vocalModes, libraryKinds } from "../constants/search"
+import type {
+  diversities,
+  tempos,
+  vocalModes,
+  libraryKinds,
+} from "../constants/search"
 
-export type Diversity = typeof diversities[number]
-export type Tempo = typeof tempos[number]
-export type Vocals = typeof vocalModes[number]
-export type LibraryKind = typeof libraryKinds[number]
+export type Diversity = (typeof diversities)[number]
+export type Tempo = (typeof tempos)[number]
+export type Vocals = (typeof vocalModes)[number]
+export type LibraryKind = (typeof libraryKinds)[number]
 export type Rating = "like" | "dislike" | "known"
 
 export interface SearchProgress {
@@ -75,11 +80,23 @@ export interface RatedEntry {
 }
 
 export interface History {
-  recordSearch(input: {id: string; request: SearchRequest; results: Track[]; feedbackVectors?: unknown}): Promise<unknown>
+  recordSearch(input: {
+    id: string
+    request: SearchRequest
+    results: Track[]
+    feedbackVectors?: unknown
+  }): Promise<unknown>
   list(): Promise<HistoryEntry[]>
   likes(): Promise<RatedEntry[]>
-  rate(input: {searchId: string; trackId: string; rating: Rating}): Promise<unknown>
-  removeRating(input: {searchId: string; trackId: string}): Promise<unknown>
-  exclusions(input: {hideSeen?: boolean; hideKnown?: boolean}): Promise<string[]>
+  rate(input: {
+    searchId: string
+    trackId: string
+    rating: Rating
+  }): Promise<unknown>
+  removeRating(input: { searchId: string; trackId: string }): Promise<unknown>
+  exclusions(input: {
+    hideSeen?: boolean
+    hideKnown?: boolean
+  }): Promise<string[]>
   feedback(model: string): Promise<unknown[]>
 }

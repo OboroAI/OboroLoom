@@ -1,5 +1,10 @@
 export const HISTORY_SCHEMA_VERSION = 3
-export const HISTORY_LIMITS = { searches: 200, seen: 5000, ratings: 10000, seenDays: 30 }
+export const HISTORY_LIMITS = {
+  searches: 200,
+  seen: 5000,
+  ratings: 10000,
+  seenDays: 30,
+}
 export const RATING_VALUES = new Set(['like', 'dislike', 'known'])
 export const TRACK_FIELDS = [
   'id',

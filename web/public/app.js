@@ -52,6 +52,7 @@ async function main() {
     player,
     changed: () => !el('likes').hidden && tab('likes'),
   })
+
   const search = discovery({ player, row, setup, store })
   const saved = savedSearches({ row, open: openSaved })
   const library = libraryPane({
@@ -72,6 +73,7 @@ async function main() {
     if (name === 'likes' || name === 'history')
       await saved(name, () => token === version)
   }
+
   async function openSaved(request, replay, showSettings = true) {
     const token = ++version
     selectTab('search')

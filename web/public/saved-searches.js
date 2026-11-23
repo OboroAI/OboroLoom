@@ -19,11 +19,13 @@ export function savedSearches({ row, open }) {
       button('Повторить', () => open(request, true)),
     )
   }
+
   function liked(entry) {
     const item = row(entry.track, entry.searchId, true)
     addActions(item, entry.request, 'Параметры поиска')
     return item
   }
+
   function recent(entry) {
     const item = label('', 'article')
     item.className = 'row'

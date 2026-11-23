@@ -15,26 +15,50 @@ import type { AppProps } from "./types/tui"
 export function App(props: AppProps) {
   const state = createTuiState(props.core)
 
-  return <box width="100%" height="100%" backgroundColor={colors.modalBackdrop} flexDirection="column" overflow="hidden">
-    <Show when={state.layout.fits()} fallback={<text fg={colors.muted}>Resize · q quit</text>}>
-      <box width="100%" flexGrow={1} minHeight={0} backgroundColor={colors.background}
-        opacity={state.providerModalOpen() ? layout.providerModalBackgroundOpacity : 1}>
-        <AppHeader state={state} />
-        <box flexDirection="row" flexGrow={1} minHeight={0}>
-          <Show when={state.navigation.docked()}>
-            <NavigationPanel state={state} />
-          </Show>
-          <box flexGrow={1} flexBasis={0} minWidth={0} overflow="hidden">
-            <AppContent state={state} />
+  return (
+    <box
+      width="100%"
+      height="100%"
+      backgroundColor={colors.modalBackdrop}
+      flexDirection="column"
+      overflow="hidden"
+    >
+      <Show
+        when={state.layout.fits()}
+        fallback={<text fg={colors.muted}>Resize · q quit</text>}
+      >
+        <box
+          width="100%"
+          flexGrow={1}
+          minHeight={0}
+          backgroundColor={colors.background}
+          opacity={
+            state.providerModalOpen()
+              ? layout.providerModalBackgroundOpacity
+              : 1
+          }
+        >
+          <AppHeader state={state} />
+          <box flexDirection="row" flexGrow={1} minHeight={0}>
+            <Show when={state.navigation.docked()}>
+              <NavigationPanel state={state} />
+            </Show>
+            <box flexGrow={1} flexBasis={0} minWidth={0} overflow="hidden">
+              <AppContent state={state} />
+            </box>
           </box>
+          <AppFooter state={state} />
         </box>
-        <AppFooter state={state} />
-      </box>
 
-      <Show when={state.navigation.menuOpen()}><NavigationOverlay state={state} /></Show>
-      <Show when={state.providerModalOpen()}><ProviderModal state={state} /></Show>
-    </Show>
-  </box>
+        <Show when={state.navigation.menuOpen()}>
+          <NavigationOverlay state={state} />
+        </Show>
+        <Show when={state.providerModalOpen()}>
+          <ProviderModal state={state} />
+        </Show>
+      </Show>
+    </box>
+  )
 }
 
 export async function runTui(core: MusicCore) {

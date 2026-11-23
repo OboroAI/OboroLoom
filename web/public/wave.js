@@ -1,4 +1,4 @@
-import { el, time, api, task, tell } from './ui.js'
+import { el, time, api, tell } from './ui.js'
 export function seconds(value) {
   const match = /^(?:(\d+):([0-5]\d(?:\.\d+)?)|(\d+(?:\.\d+)?))$/.exec(
     value.trim(),
@@ -37,6 +37,7 @@ export function waveform() {
       ctx.fillRect(i * step, h / 2 - y, Math.max(1, step * 0.76), 2 * y)
     })
   }
+
   function field(which, v, exact = false) {
     el(which).value = String(
       exact ? v : Math.min(data.duration, Math.round(v * 10) / 10),
@@ -44,6 +45,7 @@ export function waveform() {
     el(which + '-range').value = v
     draw()
   }
+
   function range() {
     const startSeconds = seconds(el('start').value),
       endSeconds = seconds(el('end').value)
@@ -67,6 +69,7 @@ export function waveform() {
       draw()
     }
   }
+
   function target(e) {
     const box = canvas.getBoundingClientRect()
     return Math.min(
@@ -117,5 +120,6 @@ export function waveform() {
       if (token === version) tell(e.message)
     }
   }
+
   return { load, range }
 }

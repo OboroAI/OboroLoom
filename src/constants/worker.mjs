@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url'
 
-export const LOCAL_ANALYZER_SCRIPT = fileURLToPath(new URL('../../worker/local.py', import.meta.url))
+export const LOCAL_ANALYZER_SCRIPT = fileURLToPath(
+  new URL('../../worker/local.py', import.meta.url),
+)
 
 export const HEALTH_TIMEOUT_MS = 3500
 export const ANALYZER_DIAGNOSTICS_LIMIT = 2048

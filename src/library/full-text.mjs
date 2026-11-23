@@ -11,16 +11,29 @@ export function createFullText(records) {
   const add = db.prepare('INSERT INTO library VALUES(?,?,?,?,?,?)')
   for (const { track, fields } of records.values()) {
     const field = key => fields[key] + ' ' + normalizedName(fields[key])
-    add.run(track.id, field('title'), field('artist'), field('album'), fields.genre,
-      [track.recordingMbid, track.releaseMbid, ...(track.artistMbids || [])].filter(Boolean).join(' '))
+    add.run(
+      track.id,
+      field('title'),
+      field('artist'),
+      field('album'),
+      fields.genre,
+      [track.recordingMbid, track.releaseMbid, ...(track.artistMbids || [])]
+        .filter(Boolean)
+        .join(' '),
+    )
   }
   db.exec('COMMIT')
-  const find = db.prepare('SELECT id FROM library WHERE library MATCH ? ORDER BY bm25(library,0,4,3,1,1,8)')
+  const find = db.prepare(
+    'SELECT id FROM library WHERE library MATCH ? ORDER BY bm25(library,0,4,3,1,1,8)',
+  )
   return (query, kind) => {
     const tokens = [...new Set(words(query))]
     if (!tokens.length) return []
     const pattern = tokens.map(token => '"' + token + '"*').join(' AND ')
-    const field = kind === 'album' || kind === 'artist' ? `{${kind} ids}: (${pattern})` : pattern
+    const field =
+      kind === 'album' || kind === 'artist'
+        ? `{${kind} ids}: (${pattern})`
+        : pattern
     return find.all(field).map(row => records.get(row.id))
   }
 }

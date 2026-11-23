@@ -1,6 +1,6 @@
 import type { InputRenderable } from "@opentui/core"
 import { colors } from "../constants/tui"
-import type { SetupInputProps } from "../types/tui"
+import type { SetupInputProps } from "../types/setup"
 
 export function useSetupInput(props: SetupInputProps) {
   const { editor, field, t } = props
@@ -15,12 +15,20 @@ export function useSetupInput(props: SetupInputProps) {
   }
 
   return {
-    focused, focus,
-    setInput: (renderable: InputRenderable) => { input = renderable },
+    focused,
+    focus,
+    setInput: (renderable: InputRenderable) => {
+      input = renderable
+    },
     value: () => editor.values[field.key] ?? "",
     setValue: (value: string) => editor.setValue(field.key, value),
-    background: () => props.framed && focused() ? colors.fieldFocus : colors.panel,
-    placeholder: () => t(field.secret && editor.hasSavedSecret(field.key)
-      ? "Saved · leave blank to keep" : field.example),
+    background: () =>
+      props.framed && focused() ? colors.fieldFocus : colors.panel,
+    placeholder: () =>
+      t(
+        field.secret && editor.hasSavedSecret(field.key)
+          ? "Saved · leave blank to keep"
+          : field.example,
+      ),
   }
 }

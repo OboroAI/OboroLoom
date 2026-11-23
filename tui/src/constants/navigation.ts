@@ -5,7 +5,7 @@ export const navigationGroups = [
   { id: "system", label: "System", tabs: ["Providers", "Model", "Settings"] },
 ] as const
 
-export const navigationTabs = navigationGroups.flatMap(group => group.tabs)
+export const navigationTabs = navigationGroups.flatMap((group) => group.tabs)
 
 export const navigationLayout = {
   expandedWidth: 112,
@@ -18,4 +18,8 @@ export const navigationLayout = {
   menuHeight: 11,
 } as const
 
-export const navigationSymbols = { expand: "»", collapse: "«", selected: "▸" } as const
+export const navigationSymbols = {
+  expand: "»",
+  collapse: "«",
+  selected: "▸",
+} as const

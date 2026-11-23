@@ -1,17 +1,57 @@
 import { version } from "./app"
 
-export const commands = ["tui", "search", "status", "library", "import", "demo", "index", "history", "likes", "rate", "replay",
-  "queue", "path", "provider", "details", "configure", "doctor", "prepare"]
+export const commands = [
+  "tui",
+  "search",
+  "status",
+  "library",
+  "import",
+  "demo",
+  "index",
+  "history",
+  "likes",
+  "rate",
+  "replay",
+  "queue",
+  "path",
+  "provider",
+  "details",
+  "configure",
+  "doctor",
+  "prepare",
+]
 
 const string = { type: "string" } as const
 const boolean = { type: "boolean" } as const
 export const cliOptions = {
-  catalog: string, json: boolean, track: string, start: string, end: string,
-  steps: string, depth: string, model: string, diversity: string, genre: string, tempo: string, mood: string,
-  instrument: string, vocals: string, instrumental: boolean, kind: string, progress: boolean,
-  "hide-seen": boolean, "hide-known": boolean, "hide-library": boolean, exclude: { type: "string", multiple: true },
-  queued: { type: "string", multiple: true }, "providers-file": string, language: string, device: string,
-  "listenbrainz": string, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" },
+  catalog: string,
+  json: boolean,
+  track: string,
+  start: string,
+  end: string,
+  steps: string,
+  depth: string,
+  model: string,
+  diversity: string,
+  genre: string,
+  tempo: string,
+  mood: string,
+  instrument: string,
+  vocals: string,
+  instrumental: boolean,
+  kind: string,
+  progress: boolean,
+  "hide-seen": boolean,
+  "hide-known": boolean,
+  "hide-library": boolean,
+  exclude: { type: "string", multiple: true },
+  queued: { type: "string", multiple: true },
+  "providers-file": string,
+  language: string,
+  device: string,
+  listenbrainz: string,
+  help: { type: "boolean", short: "h" },
+  version: { type: "boolean", short: "v" },
 } as const
 
 export const help = `oboro-loom ${version} · Discovery and library
