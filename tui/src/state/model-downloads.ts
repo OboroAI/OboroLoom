@@ -6,29 +6,21 @@ import {
   downloadsLayout,
   downloadProgressInterval,
   modelActionSymbols,
-  modelInstallStages,
-  progressBarSymbols,
 } from "../constants/model-installation"
 import { colors, layout } from "../constants/tui"
-import { formatBytes, singleLine } from "../format"
+import { singleLine } from "../format"
+import { isPendingModelTask } from "../model-tasks"
+import {
+  taskColor,
+  taskLabel,
+  transfer,
+  progressBar,
+} from "../model-download-view"
 import type {
   ModelDownloadRow,
   ModelDownloadsOptions,
   ModelTask,
 } from "../types/model-installation"
-
-function taskStage(task: ModelTask) {
-  if (task.status === "running") return task.progress.stage
-  if (task.status === "done" && task.kind === "remove") return "removed"
-  return task.status
-}
-
-function taskColor(task: ModelTask) {
-  if (task.status === "error") return colors.error
-  if (task.status === "done") return colors.success
-  if (task.status === "cancelled") return colors.warning
-  return colors.accent
-}
 
 export function createModelDownloads({
   health,
@@ -42,15 +34,9 @@ export function createModelDownloads({
   const tasks = createMemo(() =>
     health.tasks().filter((task) => task.kind !== "check"),
   )
-  const busy = createMemo(() =>
-    tasks().some(
-      (task) => task.status === "running" || task.status === "queued",
-    ),
-  )
+  const busy = createMemo(() => tasks().some(isPendingModelTask))
   const clearable = createMemo(() =>
-    tasks().some(
-      (task) => task.status !== "running" && task.status !== "queued",
-    ),
+    tasks().some((task) => !isPendingModelTask(task)),
   )
   const roomy = () =>
     size().width >= layout.providerRoomyWidth &&
@@ -82,42 +68,8 @@ export function createModelDownloads({
     scroll()?.scrollChildIntoView(`download-${id}`, { align: "nearest" })
   })
 
-  function transfer(task: ModelTask) {
-    const { total, completed = 0, unit, remainingSeconds } = task.progress
-    if (task.status !== "running" || !total || unit === "files") return ""
-    const remaining = Math.max(0, total - completed)
-    const estimate =
-      remainingSeconds && remainingSeconds > 0
-        ? ` · ~${remainingSeconds < 60 ? `${Math.ceil(remainingSeconds)}s` : `${Math.ceil(remainingSeconds / 60)}m`}`
-        : ""
-    return `${formatBytes(remaining)} ${t("left")}${estimate}`
-  }
-
-  function bar(task: ModelTask) {
-    const width = Math.max(downloadsLayout.progressMinWidth, contentWidth())
-    const { completed = 0, total = 0 } = task.progress
-    const { filled, empty } = progressBarSymbols
-    if (task.status === "done") return filled.repeat(width)
-    if (task.status !== "running") return empty.repeat(width)
-    if (total > 0) {
-      const completedWidth = Math.min(
-        width,
-        Math.floor((width * completed) / total),
-      )
-      return (
-        filled.repeat(completedWidth) + empty.repeat(width - completedWidth)
-      )
-    }
-    const position = tick() % Math.max(1, width - 2)
-    return (
-      empty.repeat(position) +
-      filled.repeat(3) +
-      empty.repeat(Math.max(0, width - position - 3))
-    )
-  }
-
   function row(task: ModelTask): ModelDownloadRow {
-    const pending = task.status === "running" || task.status === "queued"
+    const pending = isPendingModelTask(task)
     const title =
       modelChoices
         .find(({ id }) => id === task.target)
@@ -129,10 +81,10 @@ export function createModelDownloads({
     return {
       id: task.id,
       title,
-      stage: t(modelInstallStages[taskStage(task)]),
+      stage: t(taskLabel(task)),
       detail,
-      transfer: transfer(task),
-      bar: bar(task),
+      transfer: transfer(task, t),
+      bar: progressBar(task, contentWidth(), tick()),
       color: taskColor(task),
       actionLabel:
         task.status === "done" ? "" : t(pending ? "Cancel" : "Retry"),
@@ -145,7 +97,7 @@ export function createModelDownloads({
   }
 
   function runTaskAction(task: ModelTask) {
-    if (task.status === "running" || task.status === "queued") {
+    if (isPendingModelTask(task)) {
       health.cancel(task.target)
     } else if (task.status === "error" || task.status === "cancelled") {
       if (task.kind === "remove") confirmRemoval(task.target)
@@ -157,9 +109,7 @@ export function createModelDownloads({
     return [
       ...tasks().flatMap((task) => [
         ...(task.status === "done" ? [] : [String(task.id)]),
-        ...(task.status === "running" || task.status === "queued"
-          ? []
-          : [`dismiss-${task.id}`]),
+        ...(isPendingModelTask(task) ? [] : [`dismiss-${task.id}`]),
       ]),
       ...(busy() ? ["cancel-all"] : []),
       ...(clearable() ? ["clear-all"] : []),

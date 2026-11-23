@@ -1,6 +1,92 @@
 import { expect, test } from "bun:test"
 import { createRoot } from "solid-js"
 import { createModelJobs } from "../src/state/model-jobs"
+import type { ModelProgressReporter } from "../src/types/model-installation"
+
+test("Reset waits for the cancelled process before starting a new runtime job", async () => {
+  const oldProcess = Promise.withResolvers<void>()
+  const newProcess = Promise.withResolvers<void>()
+  const calls: string[] = []
+  const settled: number[] = []
+  let oldProgress: ModelProgressReporter = () => {}
+  let oldSignal: AbortSignal | undefined
+  const scope = createRoot((dispose) => ({
+    dispose,
+    jobs: createModelJobs({
+      execute: async (task, signal, progress) => {
+        calls.push(task.target)
+        if (calls.length === 1) {
+          oldSignal = signal
+          oldProgress = progress
+          await oldProcess.promise
+        } else await newProcess.promise
+      },
+      settled: (task) => settled.push(task.id),
+    }),
+  }))
+
+  try {
+    scope.jobs.enqueue("clap", "install")
+    scope.jobs.reset()
+    scope.jobs.enqueue("muq", "install")
+    oldProgress({ stage: "weights", completed: 99, total: 100 })
+
+    expect(oldSignal?.aborted).toBe(true)
+    expect(calls).toEqual(["clap"])
+    expect(scope.jobs.tasks()[0]).toMatchObject({
+      target: "muq",
+      status: "queued",
+      progress: { stage: "queued" },
+    })
+
+    oldProcess.resolve()
+    await Bun.sleep(0)
+    expect(calls).toEqual(["clap", "muq"])
+    expect(settled).toEqual([])
+
+    newProcess.resolve()
+    await Bun.sleep(0)
+    expect(scope.jobs.tasks()[0].status).toBe("done")
+    expect(settled).toEqual([scope.jobs.tasks()[0].id])
+  } finally {
+    oldProcess.resolve()
+    newProcess.resolve()
+    scope.dispose()
+  }
+})
+
+test("Replacing a cancelled check does not publish its stale completion", async () => {
+  const checking = Promise.withResolvers<void>()
+  const installing = Promise.withResolvers<void>()
+  const settled: string[] = []
+  const scope = createRoot((dispose) => ({
+    dispose,
+    jobs: createModelJobs({
+      execute: (task) =>
+        task.kind === "check" ? checking.promise : installing.promise,
+      settled: (task, status) => settled.push(`${task.kind}:${status}`),
+    }),
+  }))
+
+  try {
+    scope.jobs.enqueue("clap", "check", true)
+    scope.jobs.cancel("clap")
+    scope.jobs.enqueue("clap", "install")
+    checking.resolve()
+    await Bun.sleep(0)
+
+    expect(scope.jobs.pending("clap")?.kind).toBe("install")
+    expect(settled).toEqual([])
+
+    installing.resolve()
+    await Bun.sleep(0)
+    expect(settled).toEqual(["install:done"])
+  } finally {
+    checking.resolve()
+    installing.resolve()
+    scope.dispose()
+  }
+})
 
 test("Model jobs keep click order, deduplicate requests and cancel queued or running work", async () => {
   const first = Promise.withResolvers<void>()

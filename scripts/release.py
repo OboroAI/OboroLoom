@@ -16,6 +16,7 @@ def source_files(root: Path) -> list[Path]:
     """Collect only application sources, tests, examples, docs and build inputs."""
     patterns = (
         "README.md",
+        "DESIGN.md",
         "LICENSE*",
         "licenses/*.txt",
         "package.json",

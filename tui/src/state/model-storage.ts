@@ -5,6 +5,7 @@ import {
   onCleanup,
   untrack,
 } from "solid-js"
+import { isPendingModelTask } from "../model-tasks"
 import { inspectModelStorage } from "../model-installation"
 import { formatBytes } from "../format"
 import type { ModelStorageInventory } from "../types/model-installation"
@@ -20,12 +21,7 @@ export function createModelStorage({
   const runtime = createMemo(() => availability().key)
   const settled = createMemo(() =>
     tasks()
-      .filter(
-        (task) =>
-          task.kind !== "check" &&
-          task.status !== "running" &&
-          task.status !== "queued",
-      )
+      .filter((task) => task.kind !== "check" && !isPendingModelTask(task))
       .map((task) => `${task.id}:${task.status}`)
       .join(","),
   )

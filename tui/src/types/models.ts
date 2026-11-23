@@ -60,6 +60,10 @@ export interface ModelHealthOptions {
   ) => Promise<ModelInstalledFlags>
 }
 
+export interface ModelTaskExecutionOptions extends ModelHealthOptions {
+  report: (target: WeightTarget, phase: ModelPhase) => void
+}
+
 export interface ModelAvailabilityRecord {
   available: boolean
   downloaded: boolean

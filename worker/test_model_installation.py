@@ -4,15 +4,16 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from manage_models import remove_unused_environments
 from oboro_worker.constants import MODELS
 from oboro_worker.constants.experimental import MUQ_DEPENDENCIES
 from oboro_worker.model_environments import (
     ensure_environment,
     interpreter,
     read_registry,
+    remove_unused_environments,
     write_registry,
 )
 from oboro_worker.model_files import remove_weights, repository_root, weights_present
@@ -40,6 +41,63 @@ def cached_model(cache: Path, model: str) -> None:
 
 
 class ModelInstallationTests(unittest.TestCase):
+    def test_new_managed_environment_is_verified_before_registration(self):
+        for progress_help in ("raw", "off on"):
+            with (
+                self.subTest(progress_help=progress_help),
+                tempfile.TemporaryDirectory() as temporary,
+            ):
+                directory = Path(temporary)
+                owned = directory / "environments" / "base"
+                with (
+                    patch(
+                        "oboro_worker.model_environments.compatible", return_value=False
+                    ) as compatible,
+                    patch(
+                        "oboro_worker.model_environments.subprocess.run",
+                        return_value=SimpleNamespace(stdout=progress_help),
+                    ) as run,
+                    patch("oboro_worker.model_environments.run_pip") as pip,
+                ):
+
+                    def installed(_command, directory=directory):
+                        self.assertEqual(read_registry(directory), {})
+                        compatible.return_value = True
+
+                    pip.side_effect = installed
+                    python = ensure_environment(directory, "base", "source-python")
+
+                self.assertEqual(python, str(interpreter(owned)))
+                self.assertEqual(
+                    run.call_args_list[0].args[0],
+                    ["source-python", "-m", "venv", str(owned)],
+                )
+                self.assertEqual(pip.call_count, 1 if progress_help == "raw" else 2)
+                self.assertIn("-r", pip.call_args.args[0])
+                self.assertEqual(
+                    read_registry(directory)["base"]["managed"], str(owned)
+                )
+
+    def test_failed_environment_verification_preserves_existing_registry(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            registry = {"muq": {"python": "existing", "managed": None}}
+            write_registry(directory, registry)
+            with (
+                patch("oboro_worker.model_environments.compatible", return_value=False),
+                patch(
+                    "oboro_worker.model_environments.subprocess.run",
+                    return_value=SimpleNamespace(stdout="raw"),
+                ),
+                patch("oboro_worker.model_environments.run_pip"),
+                self.assertRaisesRegex(
+                    RuntimeError, "dependencies could not be loaded"
+                ),
+            ):
+                ensure_environment(directory, "base", "source-python")
+
+            self.assertEqual(read_registry(directory), registry)
+
     def test_reuses_compatible_configured_environment_without_pip(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)

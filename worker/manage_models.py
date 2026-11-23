@@ -2,7 +2,6 @@
 
 import argparse
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -12,39 +11,10 @@ from oboro_worker.install_progress import emit
 from oboro_worker.model_environments import (
     ensure_environment,
     probe,
-    read_registry,
-    write_registry,
+    remove_unused_environments,
 )
 from oboro_worker.model_files import download_weights, remove_weights, weights_present
 from oboro_worker.model_storage import model_storage_inventory
-
-
-def remove_unused_environments(directory: Path, cache: Path) -> None:
-    """Keep shared or external interpreters; remove only unused managed venvs."""
-    registry = read_registry(directory)
-    for profile, entry in tuple(registry.items()):
-        owned = entry.get("managed")
-        if not owned:
-            continue
-        users = [
-            name
-            for name, value in registry.items()
-            if value["python"] == entry["python"]
-        ]
-        needed = any(
-            weights_present(cache, model)
-            for model in MODEL_GROUPS
-            if ("muq" if model == "muq" else "base") in users
-        )
-        if needed:
-            continue
-        path = Path(owned)
-        if path.parent != directory / "environments" or path.is_symlink():
-            raise RuntimeError("Refusing to remove an external environment")
-        shutil.rmtree(path) if path.exists() else None
-        for name in users:
-            registry.pop(name, None)
-    write_registry(directory, registry)
 
 
 def main() -> None:

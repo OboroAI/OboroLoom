@@ -4,16 +4,19 @@ import importlib
 import importlib.metadata
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
 from oboro_worker.constants.installation import (
+    MODEL_GROUPS,
     PROFILE_IMPORTS,
     PROFILES,
     PROJECT_ROOT,
     WORKER_ROOT,
 )
 from oboro_worker.install_progress import emit, run_pip
+from oboro_worker.model_files import weights_present
 
 
 def requirements(profile: str) -> dict[str, str]:
@@ -115,49 +118,7 @@ def ensure_environment(directory: Path, profile: str, source_python: str) -> str
         None,
     )
     if python is None:
-        emit("environment", "Python")
-        subprocess.run(
-            [source_python, "-m", "venv", str(owned)],
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
-        python = str(interpreter(owned))
-        help_text = subprocess.run(
-            [python, "-m", "pip", "install", "--help"],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-        if "raw" not in help_text:
-            run_pip(
-                [
-                    python,
-                    "-m",
-                    "pip",
-                    "install",
-                    "--disable-pip-version-check",
-                    "--upgrade",
-                    "pip",
-                    "--progress-bar",
-                    "off",
-                ]
-            )
-        run_pip(
-            [
-                python,
-                "-m",
-                "pip",
-                "install",
-                "--disable-pip-version-check",
-                "--progress-bar",
-                "raw",
-                "-r",
-                str(WORKER_ROOT / PROFILES[profile]),
-            ]
-        )
-        emit("configuring", "Python")
-        if not compatible(python, profile):
-            raise RuntimeError("Python dependencies could not be loaded")
+        python = create_environment(owned, profile, source_python)
 
     registry[profile] = {
         "python": python,
@@ -166,3 +127,82 @@ def ensure_environment(directory: Path, profile: str, source_python: str) -> str
     }
     write_registry(directory, registry)
     return python
+
+
+def create_environment(owned: Path, profile: str, source_python: str) -> str:
+    """Install dependencies in the managed venv and verify it before registration."""
+    emit("environment", "Python")
+    subprocess.run(
+        [source_python, "-m", "venv", str(owned)],
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
+    python = str(interpreter(owned))
+
+    help_text = subprocess.run(
+        [python, "-m", "pip", "install", "--help"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    if "raw" not in help_text:
+        run_pip(
+            [
+                python,
+                "-m",
+                "pip",
+                "install",
+                "--disable-pip-version-check",
+                "--upgrade",
+                "pip",
+                "--progress-bar",
+                "off",
+            ]
+        )
+    run_pip(
+        [
+            python,
+            "-m",
+            "pip",
+            "install",
+            "--disable-pip-version-check",
+            "--progress-bar",
+            "raw",
+            "-r",
+            str(WORKER_ROOT / PROFILES[profile]),
+        ]
+    )
+    emit("configuring", "Python")
+    if not compatible(python, profile):
+        raise RuntimeError("Python dependencies could not be loaded")
+
+    return python
+
+
+def remove_unused_environments(directory: Path, cache: Path) -> None:
+    """Keep shared or external interpreters; remove only unused managed venvs."""
+    registry = read_registry(directory)
+    for profile, entry in tuple(registry.items()):
+        owned = entry.get("managed")
+        if not owned:
+            continue
+        users = [
+            name
+            for name, value in registry.items()
+            if value["python"] == entry["python"]
+        ]
+        needed = any(
+            weights_present(cache, model)
+            for model in MODEL_GROUPS
+            if ("muq" if model == "muq" else "base") in users
+        )
+        if needed:
+            continue
+        path = Path(owned)
+        if path.parent != directory / "environments" or path.is_symlink():
+            raise RuntimeError("Refusing to remove an external environment")
+        if path.exists():
+            shutil.rmtree(path)
+        for name in users:
+            registry.pop(name, None)
+    write_registry(directory, registry)

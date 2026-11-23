@@ -34,6 +34,7 @@ export type ModelTaskStatus =
   | "done"
   | "cancelled"
   | "error"
+export type ModelTaskOutcome = Exclude<ModelTaskStatus, "queued" | "running">
 export interface ModelTask {
   id: number
   target: WeightTarget
@@ -49,7 +50,7 @@ export interface ModelJobOptions {
     signal: AbortSignal,
     progress: ModelProgressReporter,
   ) => Promise<void>
-  settled: (task: ModelTask, status: ModelTaskStatus) => void
+  settled: (task: ModelTask, status: ModelTaskOutcome) => void
 }
 export interface ModelProcessOptions {
   python: string

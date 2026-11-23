@@ -79,9 +79,11 @@ test("Model cancellation and runtime reset discard stale results", async () => {
     expect(scope.health.results().clap).toBe("cancelled")
     scope.health.reset()
     scope.health.run("clap", "check")
-    fresh.reject(new Error("New environment is unavailable"))
-    await Bun.sleep(0)
+    expect(signals).toHaveLength(1)
     reply.resolve("Old success")
+    await Bun.sleep(0)
+    expect(signals).toHaveLength(2)
+    fresh.reject(new Error("New environment is unavailable"))
     await Bun.sleep(0)
     expect(scope.health.results().clap).toBe("error")
   } finally {
@@ -189,6 +191,130 @@ test("Interrupted removal invalidates every mode sharing the affected weights", 
     expect(cache.get("clap")?.available).toBe(true)
     expect(scope.health.results().mert).toBe("cancelled")
   } finally {
+    scope.dispose()
+  }
+})
+
+test("Failed inference keeps downloaded weights for repair but disables selection", async () => {
+  const cache = memoryModelAvailability()
+  const scope = createRoot((dispose) => ({
+    dispose,
+    health: createModelHealth({
+      settings: () => defaultDiscoverySettings,
+      availability: () => cache,
+      download: async () => "Downloaded",
+      verify: async () => {
+        throw new Error("Backend cannot load")
+      },
+      remove: async () => ({}),
+    }),
+  }))
+
+  try {
+    scope.health.run("muq", "install")
+    await Bun.sleep(0)
+
+    expect(cache.get("muq")).toEqual({ available: false, downloaded: true })
+    expect(scope.health.results().muq).toBe("error")
+    expect(scope.health.tasks()[0].error).toBe("Backend cannot load")
+  } finally {
+    scope.dispose()
+  }
+})
+
+test("Translator installation preserves the selected mode and skips acoustic verification", async () => {
+  const cache = memoryModelAvailability()
+  const calls: string[] = []
+  const scope = createRoot((dispose) => ({
+    dispose,
+    health: createModelHealth({
+      settings: () => ({ ...defaultDiscoverySettings, model: "mert" }),
+      availability: () => cache,
+      download: async (settings, target) => {
+        calls.push(`${settings.model}:${target}`)
+        return "Downloaded"
+      },
+      verify: async () => {
+        throw new Error("Translator is not an acoustic model")
+      },
+      remove: async () => ({}),
+    }),
+  }))
+
+  try {
+    scope.health.run("translator", "install")
+    await Bun.sleep(0)
+
+    expect(calls).toEqual(["mert:translator"])
+    expect(scope.health.results().translator).toBe("available")
+    expect(scope.health.tasks()[0].status).toBe("done")
+    expect(cache.get("mert")).toBeUndefined()
+  } finally {
+    scope.dispose()
+  }
+})
+
+test("Successful removal clears missing shared weights without certifying other modes", async () => {
+  const cache = memoryModelAvailability()
+  for (const model of ["clap", "mert", "mert-mixed", "hybrid"] as const)
+    await cache.update(model, { available: true, downloaded: true })
+  const scope = createRoot((dispose) => ({
+    dispose,
+    health: createModelHealth({
+      settings: () => defaultDiscoverySettings,
+      availability: () => cache,
+      download: async () => "Downloaded",
+      verify: async () => "Ready",
+      remove: async () => ({
+        clap: true,
+        mert: false,
+        "mert-mixed": false,
+        hybrid: false,
+        muq: true,
+      }),
+    }),
+  }))
+
+  try {
+    scope.health.run("mert", "remove")
+    await Bun.sleep(0)
+
+    for (const model of ["mert", "mert-mixed", "hybrid"] as const)
+      expect(cache.get(model)).toEqual({ available: false, downloaded: false })
+    expect(cache.get("clap")).toEqual({ available: true, downloaded: true })
+    expect(cache.get("muq")).toBeUndefined()
+    expect(scope.health.tasks()[0].status).toBe("done")
+  } finally {
+    scope.dispose()
+  }
+})
+
+test("Clearing a cancelled download does not leave its model in downloading state", async () => {
+  const process = Promise.withResolvers<string>()
+  const cache = memoryModelAvailability()
+  const scope = createRoot((dispose) => ({
+    dispose,
+    health: createModelHealth({
+      settings: () => defaultDiscoverySettings,
+      availability: () => cache,
+      download: () => process.promise,
+      verify: async () => "Ready",
+      remove: async () => ({}),
+    }),
+  }))
+
+  try {
+    scope.health.run("clap", "install")
+    scope.health.cancel("clap")
+    scope.health.dismiss()
+    process.resolve("Cancelled process exited")
+    await Bun.sleep(0)
+
+    expect(scope.health.tasks()).toEqual([])
+    expect(scope.health.results().clap).toBe("cancelled")
+    expect(cache.get("clap")).toBeUndefined()
+  } finally {
+    process.resolve("Cleanup")
     scope.dispose()
   }
 })
