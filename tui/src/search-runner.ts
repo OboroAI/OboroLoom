@@ -28,7 +28,7 @@ function effectiveModel(
     (hasAudio || requireAudio || request.referenceId)
   if (request.fragment && !acoustic)
     throw new Error(
-      "Choose an audio model in Model or with --model to search a fragment.",
+      "Choose an audio model in Models & Modes or with --model to search a fragment.",
     )
   if (
     !request.referenceId &&

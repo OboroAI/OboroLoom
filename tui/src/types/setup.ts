@@ -31,8 +31,6 @@ export interface SetupFormDefinition {
   action: string
   fields: readonly SetupFieldDefinition[]
 }
-export type SetupArea = "Providers" | "Model"
-export type SetupJob = { area: SetupArea; controller: AbortController }
 
 export interface SetupSaveOptions {
   core: MusicCore

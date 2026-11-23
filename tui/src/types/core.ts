@@ -1,4 +1,5 @@
 import type { QueueEntry } from "./integrations"
+import type { ModelAvailability } from "./models"
 import type {
   Enrichment,
   ProviderCheckOptions,
@@ -121,6 +122,7 @@ export interface MusicCoreApi {
 }
 
 export interface MusicCore {
+  modelAvailability: ModelAvailability
   catalog: CatalogState
   path: string
   source: CatalogSource

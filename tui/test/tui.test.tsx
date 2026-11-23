@@ -156,6 +156,8 @@ test("information tabs reflect completed Discovery searches and the configured c
     await ui.waitForFrame((frame) => frame.includes("Saved searches") && /quarry +1 match/.test(frame))
 
     ui.mockInput.pressKey("4")
+    await ui.waitForFrame((frame) => frame.includes("Depth · balanced"))
+    ui.mockInput.pressKey("END")
     await ui.waitForFrame((frame) => frame.includes("Catalog metadata") && frame.includes("Last search · quarry")
       && frame.includes("1 candidate") && frame.includes("Audio analyzed · 0"))
 

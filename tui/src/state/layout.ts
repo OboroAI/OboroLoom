@@ -1,8 +1,9 @@
 import { useTerminalDimensions } from "@opentui/solid"
-import { createMemo } from "solid-js"
 import { providerCards } from "../constants/providers"
+import { modelCards } from "../constants/models"
 import { layout } from "../constants/tui"
 import type { ContentViewport } from "../types/navigation"
+import { createCardGrid } from "./card-grid"
 
 export function useTuiLayout(viewport: ContentViewport) {
   const size = useTerminalDimensions()
@@ -14,32 +15,8 @@ export function useTuiLayout(viewport: ContentViewport) {
   const framedProviderDialog = () =>
     size().width >= layout.providerRoomyWidth &&
     size().height >= layout.providerDialogFrameHeight
-  // The pane uses one cell on each side and the scrollbox reserves one for its scrollbar.
-  const providerGridWidth = () => width() - 3
-  const providerColumns = createMemo(() => {
-    const columns = Math.floor(
-      (providerGridWidth() + layout.providerGridGap) /
-        (layout.providerMinCardWidth + layout.providerGridGap),
-    )
-    return Math.min(providerCards.length, Math.max(1, columns))
-  })
-
-  const providerRows = createMemo(() => {
-    const columns = providerColumns()
-    return Array.from(
-      { length: Math.ceil(providerCards.length / columns) },
-      (_, index) => providerCards.slice(index * columns, (index + 1) * columns),
-    )
-  })
-
-  const providerCardWidth = () =>
-    Math.floor(
-      (providerGridWidth() - (providerColumns() - 1) * layout.providerGridGap) /
-        providerColumns(),
-    )
-  const roomyProviderCards = () =>
-    providerCardWidth() >= layout.providerMinCardWidth &&
-    height() >= layout.providerRoomyHeight
+  const providers = createCardGrid(providerCards, viewport)
+  const models = createCardGrid(modelCards, viewport)
 
   function providerSetupFieldRows(
     count: number,
@@ -82,20 +59,37 @@ export function useTuiLayout(viewport: ContentViewport) {
       width() >= layout.libraryActionsWidth ? label : label[0],
     reloadLabel: () =>
       width() >= layout.reloadLabelWidth ? "r Reload catalog" : "r Reload",
-    providerRows,
-    providerCardWidth,
-    roomyProviderCards,
+    providerRows: providers.rows,
+    providerCardWidth: providers.cardWidth,
+    roomyProviderCards: providers.roomy,
+    modelRows: models.rows,
+    modelCardWidth: models.cardWidth,
+    roomyModelCards: models.roomy,
+    showModelSummary: () => height() >= layout.infoPaddingHeight,
+    modelDepthLabel: (label: string) =>
+      height() >= layout.infoPaddingHeight ? label : "Depth",
+    modelRuntimeLabel: () =>
+      height() >= layout.infoPaddingHeight ? "Audio runtime" : "Setup",
     roomyProviderSetup,
     framedProviderDialog,
+    modelRemovalBodyHeight: () =>
+      Math.max(
+        1,
+        Math.min(
+          6,
+          size().height -
+            (roomyProviderSetup() ? 10 : framedProviderDialog() ? 6 : 4),
+        ),
+      ),
     providerSetupFieldRows,
     providerScrollAlignment: () =>
-      roomyProviderCards() ? ("nearest" as const) : ("start" as const),
+      providers.roomy() ? ("nearest" as const) : ("start" as const),
     providerTestLabel: () =>
-      providerCardWidth() >= layout.providerActionLabelWidth
+      providers.cardWidth() >= layout.providerActionLabelWidth
         ? "Test connection"
         : "Test",
     providerConnectLabel: () =>
-      providerCardWidth() >= layout.providerActionLabelWidth
+      providers.cardWidth() >= layout.providerActionLabelWidth
         ? "Connect catalog"
         : "Connect",
   }

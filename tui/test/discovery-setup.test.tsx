@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test"
-import { chmod, copyFile } from "node:fs/promises"
+import { chmod, copyFile, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { testRender } from "@opentui/solid"
 import { loadMusicCore } from "../src/core"
@@ -7,6 +7,7 @@ import { App } from "../src/tui"
 import { waitForUpdate, withCleanConfig } from "../test-support/app"
 import { waitForProviderIndicator } from "../test-support/providers"
 import { colors } from "../src/constants/tui"
+import { clickText } from "../test-support/navigation"
 
 test("ListenBrainz starts enabled and can be verified, searched and disabled before connecting music", async () => {
   const recording = "00000000-0000-0000-0000-000000000001"
@@ -91,6 +92,32 @@ test("ListenBrainz starts enabled and can be verified, searched and disabled bef
   }
 })
 
+test.skipIf(process.platform === "win32")("Model card downloads and checks its own model without changing the active mode", async () => {
+  await withCleanConfig(async (directory) => {
+    const interpreter = join(directory, "fixture-analyzer")
+    const cache = join(directory, "weights")
+    await copyFile(new URL("../test-support/analyzer.mjs", import.meta.url), interpreter)
+    await chmod(interpreter, 0o700)
+    const core = await (await loadMusicCore()).configure({ listenBrainz: false, python: interpreter, modelCache: cache })
+    await using ui = await testRender(() => <App core={core} />, { width: 136, height: 48, useMouse: true })
+    ui.mockInput.pressKey("4")
+    await waitForUpdate(ui, "CLAP")
+    ui.mockInput.pressEscape()
+    await waitForUpdate(ui, "Check model")
+    await clickText(ui, "↓")
+    await waitForProviderIndicator(ui, "CLAP", colors.success)
+    expect(await readFile(join(cache, "clap"), "utf8")).toBe("")
+    expect((await loadMusicCore()).discovery.settings.model).toBe("metadata")
+
+    await clickText(ui, "Check model")
+    await waitForProviderIndicator(ui, "CLAP", colors.success)
+    expect((await loadMusicCore()).discovery.settings.model).toBe("metadata")
+    await clickText(ui, "Use Mode")
+    await waitForUpdate(ui, "Mode · CLAP")
+    expect((await loadMusicCore()).discovery.settings.model).toBe("clap")
+  })
+})
+
 test.skipIf(process.platform === "win32")("model setup works without a catalog and takes effect after adding audio", async () => {
   await withCleanConfig(async (directory) => {
     const core = await loadMusicCore()
@@ -99,25 +126,29 @@ test.skipIf(process.platform === "win32")("model setup works without a catalog a
     await copyFile(new URL("../test-support/analyzer.mjs", import.meta.url), interpreter)
     await chmod(interpreter, 0o700)
 
-    await using ui = await testRender(() => <App core={core} />, { width: 100, height: 22 })
+    await using ui = await testRender(() => <App core={core} />, { width: 194, height: 48, useMouse: true })
     ui.mockInput.pressKey("4")
-    await ui.waitForFrame((frame) => frame.includes("u Music-CLAP") && frame.includes("c CLAP"))
-    ui.mockInput.pressKey("u")
-    await waitForUpdate(ui, "Mode · Music-CLAP")
-    ui.mockInput.pressKey("d")
+    await waitForUpdate(ui, "Catalog metadata")
+    await clickText(ui, "Depth · balanced")
     await waitForUpdate(ui, "Depth · deep")
-    ui.mockInput.pressKey("e")
+    await clickText(ui, "Audio runtime")
     await ui.waitForFrame((frame) => frame.includes("Save runtime"))
     await ui.mockInput.typeText(interpreter)
     ui.mockInput.pressTab()
     await ui.mockInput.typeText(cache)
     ui.mockInput.pressEnter()
-    await waitForUpdate(ui, "e Audio runtime")
+    await waitForUpdate(ui, "Audio runtime")
 
-    ui.mockInput.pressKey("p")
-    await waitForUpdate(ui, "Music-CLAP weights ready")
-    ui.mockInput.pressKey("v")
-    await waitForUpdate(ui, "Model loaded · FFmpeg and ffprobe available")
+    ui.mockInput.pressEscape()
+    await waitForUpdate(ui, "Check model")
+    const card = ui.renderer.root.findDescendantById("model-music-clap")!
+    const lines = ui.captureCharFrame().split("\n")
+    const downloadRow = lines.findIndex((line, index) => index > card.y && index < card.y + card.height && line.slice(card.x, card.x + card.width).includes("↓"))
+    await ui.mockMouse.click(lines[downloadRow].indexOf("↓", card.x), downloadRow)
+    await waitForProviderIndicator(ui, "Music-CLAP", colors.success)
+    const selectRow = lines.findIndex((line, index) => index > card.y && index < card.y + card.height && line.slice(card.x, card.x + card.width).includes("Use Mode"))
+    await ui.mockMouse.click(lines[selectRow].indexOf("Use Mode", card.x), selectRow)
+    await waitForUpdate(ui, "Mode · Music-CLAP")
 
     const reopened = await loadMusicCore()
     expect(reopened.catalog).toBe("missing")

@@ -64,9 +64,7 @@ export interface CandidateProvider {
 }
 
 export interface LocalAnalyzer {
-  health(options: {
-    signal?: AbortSignal
-  }): Promise<{ decoderAvailable?: boolean }>
+  health(options: { signal?: AbortSignal }): Promise<AnalyzerHealth>
   embedText(
     text: string,
     model: AcousticModel,
@@ -78,6 +76,13 @@ export interface LocalAnalyzer {
     options: { signal?: AbortSignal },
   ): Promise<unknown>
   close(): Promise<void>
+}
+
+export interface AnalyzerHealth {
+  decoderAvailable?: boolean
+  models?: Partial<
+    Record<AcousticModel, { enabled?: boolean; cached?: boolean }>
+  >
 }
 
 export type DiscoveryToggle = (typeof discoveryToggles)[number]["key"]

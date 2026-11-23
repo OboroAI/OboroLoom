@@ -123,7 +123,7 @@ test("Providers keeps tests visible, shows health and supports catalog forms by 
     ui.mockInput.pressTab()
     ui.mockInput.pressTab()
     ui.mockInput.pressEnter()
-    await waitForUpdate(ui, "Help")
+    await waitForUpdate(ui, /^(?![\s\S]*JSON path)/)
     expect((await loadMusicCore()).catalog).toBe("missing")
 
     ui.mockInput.pressKey("e")

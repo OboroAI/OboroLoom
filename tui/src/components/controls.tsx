@@ -37,7 +37,9 @@ export function Button(props: ButtonProps) {
       onMouseOut={state.leave}
       onMouseDown={onLeftClick(state.activate, true)}
     >
-      <Line color={state.foreground()}>{props.label}</Line>
+      <Line color={state.foreground()} grow={props.width !== undefined}>
+        {props.label}
+      </Line>
     </box>
   )
 }

@@ -1,37 +1,17 @@
-import { existsSync } from "node:fs"
-import { LOCAL_ANALYZER_SCRIPT } from "../../src/constants/worker.mjs"
 import { createLocalAnalyzer } from "../../src/local-analyzer.mjs"
-import {
-  discoveryProbe,
-  modelCacheDirectory,
-  modelChoices,
-  projectPython,
-} from "./constants/discovery"
-import { singleLine } from "./format"
+import { discoveryProbe } from "./constants/discovery"
+import { audioRuntime } from "./audio-runtime"
+import { installModel } from "./model-installation"
+import type { ModelProgressReporter } from "./types/model-installation"
+export { audioRuntime } from "./audio-runtime"
+import { observeModelAvailability } from "./model-analyzer"
+import type { ModelAvailability } from "./types/models"
 import type {
   AcousticModel,
   DiscoverySettings,
   LocalAnalyzer,
   WeightTarget,
 } from "./types/discovery"
-
-export function audioRuntime(settings: DiscoverySettings) {
-  const env = process.env
-  const fallbackPython = process.platform === "win32" ? "python" : "python3"
-  const python =
-    settings.python ||
-    env.OBORO_PYTHON ||
-    (existsSync(projectPython) ? projectPython : fallbackPython)
-
-  return {
-    python,
-    modelCache:
-      settings.modelCache || env.OBORO_MODEL_CACHE || modelCacheDirectory,
-    device: settings.device || env.OBORO_DEVICE || "cpu",
-    ffmpeg: settings.ffmpeg || env.OBORO_FFMPEG || "ffmpeg",
-    ffprobe: settings.ffprobe || env.OBORO_FFPROBE || "ffprobe",
-  }
-}
 
 function audioEnvironment(
   runtime: ReturnType<typeof audioRuntime>,
@@ -64,26 +44,30 @@ export async function verifyLocalAnalyzer(
   settings: DiscoverySettings,
   model: AcousticModel,
   signal: AbortSignal,
+  availability?: ModelAvailability,
 ) {
-  const analyzer = openLocalAnalyzer(settings)
+  const local = openLocalAnalyzer({ ...settings, model })
+  const analyzer = availability
+    ? observeModelAvailability(local, model, availability)
+    : local
 
   try {
     const health = await analyzer.health({ signal })
     if (health.decoderAvailable !== true)
       throw new Error("FFmpeg or ffprobe lacks fd: decoding support.")
 
-    if (["mert", "mert-mixed", "hybrid"].includes(model)) {
-      const { modelCheckAudio } = await import("./model-check")
-      await analyzer.embedAudio(
-        modelCheckAudio(),
-        model === "hybrid" ? "mert" : model,
+    const { modelCheckAudio } = await import("./model-check")
+    const audio = modelCheckAudio()
+    await analyzer.embedAudio(audio, model === "hybrid" ? "mert" : model, {
+      signal,
+    })
+    if (model === "hybrid") await analyzer.embedAudio(audio, "clap", { signal })
+    if (!["mert", "mert-mixed"].includes(model))
+      await analyzer.embedText(
+        discoveryProbe,
+        model === "hybrid" ? "clap" : model,
         { signal },
       )
-      if (model === "hybrid")
-        await analyzer.embedText(discoveryProbe, "clap", { signal })
-    } else {
-      await analyzer.embedText(discoveryProbe, model, { signal })
-    }
 
     return "Model loaded · FFmpeg and ffprobe available"
   } finally {
@@ -91,44 +75,11 @@ export async function verifyLocalAnalyzer(
   }
 }
 
-export async function prepareWeights(
+export function prepareWeights(
   settings: DiscoverySettings,
   target: WeightTarget,
   signal: AbortSignal,
+  onProgress: ModelProgressReporter = () => {},
 ) {
-  if (target === "hybrid") {
-    await prepareWeights(settings, "mert", signal)
-    await prepareWeights(settings, "clap", signal)
-    return "Hybrid weights ready"
-  }
-
-  const runtime = audioRuntime(settings)
-  const child = Bun.spawn(
-    [runtime.python, "-B", LOCAL_ANALYZER_SCRIPT, "--warmup", target],
-    {
-      env: audioEnvironment(runtime, settings.model),
-      signal,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-  )
-  const [status, messages] = await Promise.all([
-    child.exited,
-    new Response(child.stderr).text(),
-  ])
-
-  signal.throwIfAborted()
-  if (status !== 0) {
-    const details = messages.trim().split("\n").at(-1)
-    throw new Error(
-      details
-        ? singleLine(details)
-        : `Weight preparation exited with status ${status}.`,
-    )
-  }
-
-  const label =
-    modelChoices.find(({ id }) => id === target)?.label ?? "Russian translator"
-
-  return `${label} weights ready`
+  return installModel(settings, target, signal, onProgress)
 }

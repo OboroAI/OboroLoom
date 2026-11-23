@@ -3,6 +3,7 @@ import { colors, shortcuts } from "../constants/tui"
 import type { StateProps } from "../types/tui"
 import { InfoPane } from "./InfoPane"
 import { ProvidersPane } from "./ProvidersPane"
+import { ModelsPane } from "./ModelsPane"
 import { SearchPane } from "./SearchPane"
 import { SetupEditor } from "./SetupEditor"
 import { TrackDetails } from "./TrackDetails"
@@ -42,6 +43,9 @@ export function AppContent({ state }: StateProps) {
       </Match>
       <Match when={state.tab() === "Providers"}>
         <ProvidersPane state={state} />
+      </Match>
+      <Match when={state.tab() === "Models & Modes"}>
+        <ModelsPane state={state} />
       </Match>
       <Match when={state.infoTab()} keyed>
         {(tab) => <InfoPane state={state} tab={tab} />}

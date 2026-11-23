@@ -14,9 +14,10 @@ import { useTuiLayout } from "./layout"
 import { createNavigationState } from "./navigation"
 import { createFooterState } from "./footer"
 import { createProvidersState } from "./providers"
+import { createModelsState } from "./models"
+import { createModePicker } from "./mode-picker"
 import { createSearchState } from "./search"
 import { createSetupEditor } from "./setup-editor"
-import { handleSetupShortcut } from "./setup-shortcuts"
 import type { MusicCore } from "../types/core"
 import type { ProviderEditorId } from "../types/integrations"
 import type { Overlay, Tab } from "../types/tui"
@@ -51,8 +52,7 @@ export function createTuiState(initialCore: MusicCore) {
   const navigation = createNavigationState({
     tab,
     navigate,
-    blocked: () =>
-      providerModalOpen() || (setupEditor.busy() && setupEditor.isOpen()),
+    blocked: () => modalOpen() || (setupEditor.busy() && setupEditor.isOpen()),
     leaveInput: () => setEditing(false),
   })
 
@@ -86,7 +86,6 @@ export function createTuiState(initialCore: MusicCore) {
         providers.changed("local")
       if (mode === "add" || (mode === "import" && tab() !== "Providers"))
         navigate("Library")
-      if (mode === "audio") setup.clearAudio()
     },
     (input) => actions.replay(input),
   )
@@ -105,8 +104,21 @@ export function createTuiState(initialCore: MusicCore) {
     applyCore,
     () => reloading() || setupEditor.isOpen(),
   )
+  const models = createModelsState({
+    setup,
+    availability: () => core().modelAvailability,
+    t,
+    active: () => tab() === "Models & Modes",
+    beforeRemoval: dismiss,
+    releaseModels: async () => {
+      search.cancel()
+      actions.cancel()
+      await core().close()
+    },
+  })
 
   function dismiss() {
+    models.removal.cancel()
     navigation.closeMenu()
     setEditing(false)
     setOverlay(undefined)
@@ -114,8 +126,7 @@ export function createTuiState(initialCore: MusicCore) {
   }
 
   function navigate(next: Tab) {
-    if (providerModalOpen() || (setupEditor.busy() && setupEditor.isOpen()))
-      return
+    if (modalOpen() || (setupEditor.busy() && setupEditor.isOpen())) return
 
     if (next !== tab()) {
       list.reset()
@@ -150,7 +161,6 @@ export function createTuiState(initialCore: MusicCore) {
   function openEditor(mode: StandardSetupForm) {
     if (reloading() || setup.saving() || setupEditor.isOpen()) return
     if (mode === "add" && !canAddTrack()) return
-    if (mode === "audio" && setup.running("Model")) return
 
     dismiss()
     setupEditor.open(mode)
@@ -205,11 +215,16 @@ export function createTuiState(initialCore: MusicCore) {
   }
 
   function escape() {
-    if (navigation.menuOpen()) navigation.closeMenu()
+    if (models.removal.isOpen()) models.removal.cancel()
+    else if (navigation.menuOpen()) navigation.closeMenu()
     else if (setupEditor.isOpen()) setupEditor.close()
     else if (editing()) setEditing(false)
     else if (overlay()) setOverlay(undefined)
-    else if (!setup.cancel(tab()) && !actions.cancel() && searchTab())
+    else if (
+      !(tab() === "Models & Modes" && models.cancel()) &&
+      !actions.cancel() &&
+      searchTab()
+    )
       search.cancel(searchTab())
   }
 
@@ -232,10 +247,40 @@ export function createTuiState(initialCore: MusicCore) {
   })
 
   const providerModalOpen = () => tab() === "Providers" && setupEditor.isOpen()
+  const downloadsOpen = () => overlay() === "downloads"
+  const modesOpen = () => overlay() === "modes"
+  const modalOpen = () =>
+    providerModalOpen() ||
+    downloadsOpen() ||
+    modesOpen() ||
+    models.removal.isOpen()
+  const closeModes = () => setOverlay(undefined)
+  const openModes = () => {
+    if (modalOpen() || setupEditor.isOpen()) return
+    dismiss()
+    setOverlay("modes")
+  }
+  const modePicker = createModePicker({
+    setup,
+    available: models.available,
+    isOpen: modesOpen,
+    close: closeModes,
+    t,
+  })
+  const closeDownloads = () => setOverlay(undefined)
+  const openDownloads = () => {
+    if (setupEditor.isOpen()) return
+    dismiss()
+    models.downloads.open()
+    setOverlay("downloads")
+  }
   const footer = createFooterState({
     t,
     width: navigation.width,
+    leadingWidth: () => models.downloads.buttonWidth,
+    mode: modePicker.title,
     back: () =>
+      !modalOpen() &&
       Boolean(
         setupEditor.isOpen() || overlay() || navigation.menuOpen() || editing(),
       ),
@@ -264,6 +309,11 @@ export function createTuiState(initialCore: MusicCore) {
     focusSearch,
     navigate,
     overlay,
+    downloadKey: (name, shift) =>
+      models.downloads.key(name, shift, closeDownloads),
+    modeKey: modePicker.key,
+    removalOpen: models.removal.isOpen,
+    removalKey: models.removal.key,
     navigation,
     tab,
     reloadCatalog,
@@ -278,8 +328,7 @@ export function createTuiState(initialCore: MusicCore) {
     setupShortcut: (key) =>
       (tab() === "Providers" && providers.shortcut(key)) ||
       (tab() === "Memory" && memory.shortcut(key)) ||
-      actions.shortcut(key) ||
-      handleSetupShortcut(tab(), key, setup, openRuntime),
+      actions.shortcut(key),
   })
 
   return {
@@ -289,6 +338,11 @@ export function createTuiState(initialCore: MusicCore) {
     languageLabel,
     toggleLanguage,
     providers,
+    models,
+    modePicker,
+    modesOpen,
+    openModes,
+    closeModes,
     memory,
     actions,
     search,
@@ -310,6 +364,10 @@ export function createTuiState(initialCore: MusicCore) {
     showDefaultCatalogAction,
     catalogActionError: catalog.error,
     providerModalOpen,
+    modalOpen,
+    downloadsOpen,
+    openDownloads,
+    closeDownloads,
     providerSetup,
 
     navigate,

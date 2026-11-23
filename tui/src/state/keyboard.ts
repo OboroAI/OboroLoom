@@ -129,9 +129,28 @@ function handleScreenKey(key: KeyEvent, actions: KeyboardActions) {
   if (actions.searchTab()) handleTrackKey(key.name, actions)
 }
 
+function handleModalKey(key: KeyEvent, actions: KeyboardActions) {
+  if (actions.removalOpen()) {
+    if (key.name !== "pageup" && key.name !== "pagedown") key.preventDefault()
+    actions.removalKey(key.name)
+    return true
+  }
+  if (actions.overlay() === "downloads") {
+    key.preventDefault()
+    actions.downloadKey(key.name, key.shift)
+    return true
+  }
+  if (actions.overlay() === "modes") {
+    key.preventDefault()
+    actions.modeKey(key.name, key.shift)
+    return true
+  }
+  return false
+}
+
 export function useTuiKeyboard(actions: KeyboardActions) {
   useKeyboard((key) => {
-    if (handleInterrupt(key, actions)) return
+    if (handleInterrupt(key, actions) || handleModalKey(key, actions)) return
     if (actions.navigation.menuOpen()) {
       handleMenuKey(key, actions)
       return

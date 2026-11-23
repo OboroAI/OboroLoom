@@ -1,5 +1,15 @@
 import type { Track } from "./types/core"
 import type { TrackDisplay } from "./types/tui"
+import { byteUnits } from "./constants/format"
+
+export function formatBytes(value: number, decimals = 1) {
+  const unit = Math.min(
+    byteUnits.length - 1,
+    Math.floor(Math.log(Math.max(1, value)) / Math.log(1024)),
+  )
+
+  return `${(value / 1024 ** unit).toFixed(unit === 0 ? 0 : decimals)} ${byteUnits[unit]}`
+}
 
 // Keep terminal output on a single line and remove embedded control sequences.
 export function singleLine(value: string): string {

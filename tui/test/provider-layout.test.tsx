@@ -81,7 +81,7 @@ test("Provider grid supports one through four columns and compact forms keep the
     const cancel = ui.captureSpans().lines.flatMap(line => line.spans).find(span => span.text.includes("Cancel"))!
     expect(rgbToHex(cancel.bg).toLowerCase()).toBe(colors.accent.toLowerCase())
     ui.mockInput.pressEnter()
-    await waitForUpdate(ui, /(?:Help +Quit|Справка +Выход)/)
+    await waitForUpdate(ui, /^(?![\s\S]*Server URL)/)
     expect(ui.captureCharFrame()).toContain("Navidrome")
     expect(ui.captureCharFrame()).not.toContain("Server URL")
   })
@@ -102,7 +102,7 @@ test("Russian provider forms keep save and cancel visible in a small terminal", 
     expect(ui.captureCharFrame()).toContain("Подключить")
     expect(ui.captureCharFrame()).toContain("Отмена")
     ui.mockInput.pressEscape()
-    await waitForUpdate(ui, /(?:Help +Quit|Справка +Выход)/)
+    await waitForUpdate(ui, /^(?![\s\S]*URL сервера)/)
     expect(ui.captureCharFrame()).toContain("Выкл")
   })
 })

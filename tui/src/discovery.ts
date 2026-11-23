@@ -11,6 +11,9 @@ import { createProviderSuite } from "../../src/providers/configuration.mjs"
 import { findLocalSonicPath } from "../../src/providers/sonic-path.mjs"
 import { smartQueue } from "../../src/smart-queue.mjs"
 import { openLocalAnalyzer } from "./audio-setup"
+import { audioRuntime } from "./audio-runtime"
+import { loadModelAvailability } from "./model-availability"
+import { observeModelAvailability } from "./model-analyzer"
 import { externalDiscoverySources } from "./constants/discovery"
 import { configDirectory } from "./catalog-files"
 import { audition } from "./playback"
@@ -32,6 +35,7 @@ import type {
   SonicPath,
 } from "./types/integrations"
 import type { LibraryKind, Search, SearchProgress } from "./types/search"
+import type { ModelAvailability } from "./types/models"
 
 const { combineProviders, createSearch } = coreApi as unknown as MusicCoreApi
 
@@ -40,7 +44,12 @@ export async function createDiscovery(
   hasAudio: boolean,
   settings: DiscoverySettings,
   path: string,
+  previousAvailability?: ModelAvailability,
 ) {
+  const modelAvailability = await loadModelAvailability(
+    settings,
+    previousAvailability,
+  )
   let config: ProviderConfig = {}
   let raw: ProviderConfig = {}
   let providerError: string | undefined
@@ -76,12 +85,20 @@ export async function createDiscovery(
     AcousticModel,
     ReturnType<typeof openLocalAnalyzer>
   >()
+  const analyzerPython = new Map<AcousticModel, string>()
 
   function analyzerFor(model: AcousticModel) {
     const existing = analyzers.get(model)
-    if (existing) return existing
-    const analyzer = openLocalAnalyzer({ ...settings, model })
+    const python = audioRuntime({ ...settings, model }).python
+    if (existing && analyzerPython.get(model) === python) return existing
+    if (existing) void existing.close()
+    const analyzer = observeModelAvailability(
+      openLocalAnalyzer({ ...settings, model }),
+      model,
+      modelAvailability,
+    )
     analyzers.set(model, analyzer)
+    analyzerPython.set(model, python)
     return analyzer
   }
 
@@ -114,10 +131,11 @@ export async function createDiscovery(
     return audition(track, source, signal)
   }
 
-  const engines = new Map<DiscoveryModel, Search>()
+  const engines = new Map<string, Search>()
   function engine(model?: AcousticModel) {
     const name = model ?? "metadata"
-    const cached = engines.get(name)
+    const key = `${name}:${model ? audioRuntime({ ...settings, model }).python : ""}`
+    const cached = engines.get(key)
     if (cached) return cached
     const search = createSearch({
       tracks: references,
@@ -133,7 +151,7 @@ export async function createDiscovery(
         return suite.getCandidateAudio(track, options)
       },
     })
-    engines.set(name, search)
+    engines.set(key, search)
     return search
   }
 
@@ -227,6 +245,7 @@ export async function createDiscovery(
   }
 
   return {
+    modelAvailability,
     providerError,
     providerStatus: status,
     hasExternalDiscovery,
@@ -246,9 +265,11 @@ export async function createDiscovery(
     enrich: (track: Track, signal: AbortSignal) =>
       suite.enrich(track, { signal }),
     close: async () => {
-      await Promise.all(
-        [...analyzers.values()].map((analyzer) => analyzer.close()),
-      )
+      const active = [...analyzers.values()]
+      analyzers.clear()
+      analyzerPython.clear()
+      engines.clear()
+      await Promise.all(active.map((analyzer) => analyzer.close()))
     },
   }
 }

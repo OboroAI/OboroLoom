@@ -37,7 +37,7 @@ jobs:
         working-directory: tui
       - run: bun run check:architecture
         working-directory: tui
-      - run: node --test
+      - run: npm test
         env:
           OBORO_PYTHON: python
       - name: Check Discovery and playback in Chromium

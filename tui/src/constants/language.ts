@@ -1,4 +1,29 @@
 export const russian: Record<string, string> = {
+  "Remove model?": "Удалить модель?",
+  Delete: "Удалить",
+  "Downloaded weights will be removed. You can download them again.":
+    "Скачанные веса будут удалены. Их можно будет загрузить заново.",
+  "Also affected": "Также затронет",
+  Notifications: "Уведомления",
+  "Clear all": "Очистить всё",
+  "No notifications": "Нет уведомлений",
+  "Select Mode": "Выбрать режим",
+  Unavailable: "Недоступен",
+  Downloads: "Загрузки",
+  Environment: "Окружение",
+  "Downloading packages": "Загрузка пакетов",
+  "Downloading model": "Загрузка модели",
+  "Preparing download": "Подготовка загрузки",
+  Configuring: "Настройка",
+  Queued: "В очереди",
+  Removing: "Удаление",
+  Removed: "Удалено",
+  Ready: "Готово",
+  Failed: "Ошибка",
+  Retry: "Повторить",
+  "Set up": "Настроить",
+  "Cancel all": "Отменить всё",
+  left: "осталось",
   Music: "Музыка",
   System: "Система",
   Menu: "Меню",
@@ -25,6 +50,46 @@ export const russian: Record<string, string> = {
   Settings: "Настройки",
   Providers: "Источники",
   Model: "Модель",
+  "Models & Modes": "Модели и режимы",
+  Selected: "Выбран",
+  "Use Mode": "Выбрать",
+  Experimental: "Эксперимент",
+  "No weights needed": "Без весов",
+  "Audio model": "Аудиомодель",
+  "Download weights": "Скачать веса",
+  "Checking model…": "Проверка модели…",
+  "Downloading…": "Скачивание…",
+  "Russian weights": "Веса переводчика",
+  Engine: "Движок",
+  "Apple GPU · Metal (MPS)": "GPU Mac · Metal (MPS)",
+  "Search titles, artists and tags without a neural model.":
+    "Поиск по названиям, исполнителям и тегам без нейросети.",
+  "Find music from a description or a reference recording.":
+    "Поиск музыки по описанию или похожему звучанию записи.",
+  "Compare descriptions and recordings with a music-trained CLAP.":
+    "Сравнение описаний и записей через CLAP, обученный на музыке.",
+  "Find similar recordings from audio. Text search is unavailable.":
+    "Поиск похожих записей по аудио. Текстовый поиск недоступен.",
+  "Compare audio using several MERT layers. Shares the MERT weights.":
+    "Сравнение аудио по нескольким слоям MERT. Использует те же веса.",
+  "Match music and descriptions. Requires the separate MuQ Python environment.":
+    "Сравнение музыки и описаний. Нужно отдельное Python-окружение MuQ.",
+  "Combine CLAP and MERT rankings from the same audio reference.":
+    "Объединение рейтингов CLAP и MERT по одному аудиореференсу.",
+  "Runs local neural models on the selected device.":
+    "Запускает локальные нейросети на выбранном устройстве.",
+  "CPU uses the processor; MPS uses the Mac GPU through PyTorch.":
+    "CPU — процессор; MPS — графический процессор Mac через PyTorch.",
+  "Runs the analyzer and its installed model dependencies.":
+    "Запускает анализатор и установленные зависимости моделей.",
+  "Stores downloaded model files for local inference.":
+    "Хранит скачанные веса для локального запуска моделей.",
+  "Decodes audio and prepares fragments for the model.":
+    "Декодирует аудио и готовит фрагменты для модели.",
+  "Reads audio duration, streams and file metadata.":
+    "Читает длительность, аудиопотоки и метаданные файла.",
+  "Audio modes need Python dependencies, FFmpeg and downloaded weights. Importing music does not run the models.":
+    "Для аудиорежимов нужны Python-зависимости, FFmpeg и скачанные веса. Импорт музыки не запускает модели.",
   "Search tracks": "Поиск треков",
   "Filter library": "Поиск в медиатеке",
   Filter: "Фильтр",
@@ -206,6 +271,10 @@ export const onboardingRussian: Record<string, string> = {
   "Cancel test": "Отменить проверку",
   Mode: "Режим",
   "Catalog metadata": "Только метаданные",
+  "MERT · experimental audio": "MERT · экспериментальный режим",
+  "MERT Mixed · experimental audio": "MERT Mixed · экспериментальный режим",
+  "MuQ-MuLan · experimental": "MuQ-MuLan · экспериментальный режим",
+  "CLAP + MERT · experimental audio": "CLAP + MERT · экспериментальный режим",
   "Last search": "Последний запрос",
   "Model input": "Текст модели",
   "Audio analyzed": "Проанализировано записей",
@@ -285,8 +354,8 @@ export const onboardingRussian: Record<string, string> = {
   "A fragment needs a track, start and end.":
     "Для фрагмента нужны трек, начало и конец.",
   Cancelled: "Отменено",
-  "Choose an audio model in Model or with --model to search a fragment.":
-    "Для поиска по фрагменту выберите аудиомодель во вкладке «Модель».",
+  "Choose an audio model in Models & Modes or with --model to search a fragment.":
+    "Для поиска по фрагменту выберите аудиомодель во вкладке «Модели и режимы».",
   "Model loaded · FFmpeg and ffprobe available":
     "Модель загружена, FFmpeg и ffprobe доступны",
   "Preparing model weights…": "Подготовка весов модели…",

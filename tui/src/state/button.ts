@@ -28,6 +28,7 @@ export function createButtonState(props: ButtonProps) {
 
   function foreground() {
     if (props.disabled) return colors.muted
+    if (props.color) return props.color
     if (props.appearance === "shell")
       return props.active ? colors.accent : colors.text
     if (props.active || props.tone) return colors.background

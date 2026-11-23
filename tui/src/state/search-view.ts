@@ -23,7 +23,11 @@ export function createSearchView({
 
   const infoTab = createMemo(() => {
     const current = tab()
-    return isSearchTab(current) || current === "Providers" ? undefined : current
+    return isSearchTab(current) ||
+      current === "Providers" ||
+      current === "Models & Modes"
+      ? undefined
+      : current
   })
 
   const view = () => search.views[searchTab() ?? "Discovery"]

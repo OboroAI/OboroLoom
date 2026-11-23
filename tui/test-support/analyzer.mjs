@@ -3,7 +3,15 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const cache = process.env.OBORO_MODEL_CACHE
+const manager = process.argv.some(value => value.endsWith('manage_models.py'))
+const cache = manager ? process.argv[process.argv.indexOf('--cache') + 1] : process.env.OBORO_MODEL_CACHE
+if (manager) {
+  const target = process.argv[process.argv.indexOf('--target') + 1]
+  mkdirSync(cache, { recursive: true })
+  writeFileSync(join(cache, target), '')
+  console.log(JSON.stringify({stage:'installed',label:target}))
+  process.exit(0)
+}
 const warmup = process.argv.indexOf('--warmup')
 if (warmup !== -1) {
   mkdirSync(cache, { recursive: true })

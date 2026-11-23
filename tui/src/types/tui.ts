@@ -10,8 +10,11 @@ import type { NavigationState } from "./navigation"
 
 export type Tab = (typeof tabs)[number]
 export type SearchTab = (typeof searchTabs)[number]
-export type InfoTab = Exclude<Tab, SearchTab | "Providers">
-export type Overlay = "help" | "track"
+export type InfoTab = Exclude<Tab, SearchTab | "Providers" | "Models & Modes">
+export type Overlay = "help" | "track" | "downloads" | "modes"
+export interface ModalLayerProps {
+  children: JSX.Element
+}
 export interface SearchView {
   query: string
   submitted: string
@@ -46,6 +49,7 @@ export interface LineProps {
 export interface ButtonProps {
   appearance?: "control" | "shell"
   label: string
+  color?: string
   action: () => void
   active?: boolean
   disabled?: boolean
@@ -54,23 +58,36 @@ export interface ButtonProps {
   width?: number
 }
 
-export interface ProviderCardProps {
-  id: ProviderCardId
+export interface SettingsCardProps {
+  id: string
   title: string
   description: string
-  enabled: boolean
   selected: boolean
   statusLabel: string
-  healthColor: string
+  statusColor: string
+  healthColor?: string
   saveError?: string
   actions: ButtonProps[]
-  select: () => void
+  trailingAction?: ButtonProps
+  select?: () => void
 }
 
-export type ProviderCardViewProps = ProviderCardProps & {
+export type SettingsCardViewProps = SettingsCardProps & {
   width: number
   roomy: boolean
 }
+
+export type ProviderCardProps = Omit<
+  SettingsCardProps,
+  "id" | "statusColor"
+> & {
+  id: ProviderCardId
+  enabled: boolean
+  healthColor: string
+}
+
+export type ProviderCardViewProps = ProviderCardProps &
+  Pick<SettingsCardViewProps, "width" | "roomy">
 export type ProviderDialogProps = StateProps & {
   title: string
   children: JSX.Element
@@ -122,6 +139,10 @@ export interface KeyboardActions {
   focusSearch: () => void
   navigate: (tab: Tab) => void
   overlay: Accessor<Overlay | undefined>
+  downloadKey: (name: string, shift: boolean) => void
+  modeKey: (name: string, shift: boolean) => void
+  removalOpen: () => boolean
+  removalKey: (name: string) => void
   tab: Accessor<Tab>
   reloadCatalog: () => Promise<void>
   setupEditor: SetupEditorState

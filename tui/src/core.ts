@@ -23,6 +23,7 @@ import { countLabel, errorMessage } from "./format"
 import { saveProviderPatch } from "./provider-settings"
 import type { CatalogSource, LoadedCatalog, MusicCore } from "./types/core"
 import type { DiscoveryConfiguration } from "./types/discovery"
+import type { ModelAvailability } from "./types/models"
 
 export async function loadMusicCore(
   catalogOption?: string,
@@ -91,6 +92,7 @@ async function loadCatalog(
   source: CatalogSource,
   discovery: DiscoveryConfiguration,
   settingsError?: string,
+  availability?: ModelAvailability,
 ) {
   return buildMusicCore(
     await readCatalog(path, source),
@@ -98,6 +100,7 @@ async function loadCatalog(
     source,
     discovery,
     settingsError,
+    availability,
   )
 }
 
@@ -107,6 +110,7 @@ async function buildMusicCore(
   source: CatalogSource,
   discovery: DiscoveryConfiguration,
   settingsError?: string,
+  availability?: ModelAvailability,
 ): Promise<MusicCore> {
   const { tracks, library, catalog, error, hasAudio } = loaded
   const services = await createDiscovery(
@@ -114,6 +118,7 @@ async function buildMusicCore(
     hasAudio,
     discovery.settings,
     path,
+    availability,
   )
 
   async function inspectCatalog(signal: AbortSignal) {
@@ -154,7 +159,13 @@ async function buildMusicCore(
       const result = await importLibrary(resolveEnteredPath(sourcePath), path, {
         signal,
       })
-      const next = await loadCatalog(path, source, discovery, settingsError)
+      const next = await loadCatalog(
+        path,
+        source,
+        discovery,
+        settingsError,
+        services.modelAvailability,
+      )
       next.importSummary = {
         added: result.added,
         updated: result.updated,
@@ -163,11 +174,24 @@ async function buildMusicCore(
       }
       return next
     },
-    reload: () => loadCatalog(path, source, discovery, settingsError),
+    reload: () =>
+      loadCatalog(
+        path,
+        source,
+        discovery,
+        settingsError,
+        services.modelAvailability,
+      ),
     async addTrack(track) {
       await appendTrack(path, source, track)
 
-      return loadCatalog(path, source, discovery, settingsError)
+      return loadCatalog(
+        path,
+        source,
+        discovery,
+        settingsError,
+        services.modelAvailability,
+      )
     },
     async configure(patch) {
       if (patch.providerFile) await loadProviderConfig(patch.providerFile)
@@ -176,12 +200,26 @@ async function buildMusicCore(
         ...patch,
       })
 
-      return buildMusicCore(loaded, path, source, next, settingsError)
+      return buildMusicCore(
+        loaded,
+        path,
+        source,
+        next,
+        settingsError,
+        services.modelAvailability,
+      )
     },
     async configureProvider(id, patch) {
       await saveProviderPatch(discovery.settings, id, patch)
 
-      return buildMusicCore(loaded, path, source, discovery, settingsError)
+      return buildMusicCore(
+        loaded,
+        path,
+        source,
+        discovery,
+        settingsError,
+        services.modelAvailability,
+      )
     },
   }
 }

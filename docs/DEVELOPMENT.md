@@ -48,7 +48,7 @@ bun install --frozen-lockfile
 | `npm run format:check -- src tui/src web` | Корень | Формат основных исходников без исправления |
 | `bun run typecheck` | `tui/` | TypeScript, включая типы тестов и неиспользуемые параметры |
 | `bun run check:architecture` | `tui/` | Циклы runtime-импортов, запрещённые зависимости, типы вне `types/` |
-| `node --test` | Корень | Ядро, провайдеры, хранение, веб и интеграционные контракты; отдельным тестам нужны FFmpeg/Python/Chrome |
+| `npm test` | Корень | Node-тесты из `test/*.test.mjs`: ядро, провайдеры, хранение, веб и интеграционные контракты; отдельным тестам нужны FFmpeg/Python/Chrome. Тесты Bun запускаются отдельно из `tui/` |
 | `bun test` | `tui/` | Состояния, формы, клавиатура, раскладка и интеграция TUI |
 | `.venv/bin/python -B -m unittest discover -s worker` | Корень | Python-анализатор, декодер, протоколы и опциональные backend; без скачивания весов |
 | `node scripts/smoke-install.mjs` | Корень | CLI в чистом временном профиле: поиск, FTS, лайк, перезапуск и повтор |
@@ -88,7 +88,7 @@ XDG_CONFIG_HOME="$oboro_test_dir/config" \
 
 ## Версионирование и архив
 
-Версионирование есть. Единый источник версии — [tui/package.json](../tui/package.json), сейчас `0.4.0`. `tui/src/constants/app.ts` читает это значение для интерфейса, `scripts/release.py` — для имени поставки. Корневой private-пакет `music-core` отдельной версии не содержит. Изменение документации само по себе версию не повышает.
+Версионирование есть. Единый источник версии — [tui/package.json](../tui/package.json), сейчас `0.5.0`. `tui/src/constants/app.ts` читает это значение для интерфейса, `scripts/release.py` — для имени поставки. Корневой private-пакет `music-core` отдельной версии не содержит. Изменение документации само по себе версию не повышает.
 
 ```sh
 python3 scripts/release.py ./dist

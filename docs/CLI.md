@@ -92,7 +92,7 @@ bun src/cli.ts replay SEARCH_ID --json
 bun src/cli.ts rate SEARCH_ID TRACK_ID like
 ```
 
-Проверка `provider listenbrainz` после отключения источника вернёт ошибку. TUI позволяет отдельно проверить настроенный отключённый источник; это осознанное различие интерфейсов. Поля Python/FFmpeg/кэша редактируются в Model или в конфигурационном файле, отдельных CLI-флагов для них нет.
+Проверка `provider listenbrainz` после отключения источника вернёт ошибку. TUI позволяет отдельно проверить настроенный отключённый источник; это осознанное различие интерфейсов. Поля Python/FFmpeg/кэша редактируются в Models & Modes или в конфигурационном файле, отдельных CLI-флагов для них нет.
 
 Источники: [settings](../tui/src/cli/settings.ts), [audio-setup](../tui/src/audio-setup.ts). Приоритеты — [CONFIGURATION](CONFIGURATION.md), импорт — [LIBRARY](LIBRARY.md), история — [HISTORY](HISTORY.md).
 

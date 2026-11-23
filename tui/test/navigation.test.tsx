@@ -8,12 +8,18 @@ import { clickText, navigationCore } from "../test-support/navigation"
 import { waitForUpdate, withCleanConfig } from "../test-support/app"
 
 test("navigation and footer expose every section and direct keys retain the original section order", async () => {
-  await withCleanConfig(async directory => {
+  await withCleanConfig(async (directory) => {
     const core = await navigationCore(directory)
-    await using ui = await testRender(() => <App core={core} />, { width: 160, height: 40, useMouse: true })
+    await using ui = await testRender(() => <App core={core} />, {
+      width: 160,
+      height: 40,
+      useMouse: true,
+    })
     await waitForUpdate(ui, "▸ Discovery")
     expect(ui.captureCharFrame().match(/Settings/g)).toHaveLength(1)
-    expect(ui.captureCharFrame().trimEnd().split("\n").at(-1)).toContain("Settings")
+    expect(ui.captureCharFrame().trimEnd().split("\n").at(-1)).toContain(
+      "Settings",
+    )
     expect(ui.captureCharFrame()).not.toContain("♪")
     expect(ui.captureCharFrame()).not.toContain("≡")
     await clickText(ui, "Library")
@@ -23,25 +29,44 @@ test("navigation and footer expose every section and direct keys retain the orig
     await clickText(ui, "Settings")
     await waitForUpdate(ui, "Catalog · 2 tracks")
     expect(ui.captureCharFrame().split("\n")[0]).toContain("Settings")
-    const settings = ui.captureSpans().lines.at(-1)!.spans.find(span => span.text.includes("Settings"))!
-    expect(rgbToHex(settings.fg).toLowerCase()).toBe(colors.accent.toLowerCase())
+    const settings = ui
+      .captureSpans()
+      .lines.at(-1)!
+      .spans.find((span) => span.text.includes("Settings"))!
+    expect(rgbToHex(settings.fg).toLowerCase()).toBe(
+      colors.accent.toLowerCase(),
+    )
     await clickText(ui, "Library")
     await waitForUpdate(ui, "▸ Library")
     await clickText(ui, "Settings")
     await waitForUpdate(ui, "Catalog · 2 tracks")
 
-    for (const [key, label] of [["1", "Discovery"], ["2", "Library"], ["3", "Memory"], ["4", "Model"], ["5", "Providers"], ["6", "Settings"]]) {
+    for (const [key, label] of [
+      ["1", "Discovery"],
+      ["2", "Library"],
+      ["3", "Memory"],
+      ["4", "Models & Modes"],
+      ["5", "Providers"],
+      ["6", "Settings"],
+    ]) {
       ui.mockInput.pressKey(key)
-      await waitForUpdate(ui, label === "Settings" ? "Catalog · 2 tracks" : `▸ ${label}`)
+      await waitForUpdate(
+        ui,
+        label === "Settings" ? "Catalog · 2 tracks" : `▸ ${label}`,
+      )
       expect(ui.captureCharFrame().split("\n")[0]).toContain(label)
     }
   })
 })
 
 test("manual collapse survives resize, temporary menus close, and content responds to its available width", async () => {
-  await withCleanConfig(async directory => {
+  await withCleanConfig(async (directory) => {
     const core = await navigationCore(directory)
-    await using ui = await testRender(() => <App core={core} />, { width: 112, height: 30, useMouse: true })
+    await using ui = await testRender(() => <App core={core} />, {
+      width: 112,
+      height: 30,
+      useMouse: true,
+    })
     ui.mockInput.pressKey("2")
     await waitForUpdate(ui, "Evening Signal")
     expect(ui.captureCharFrame()).not.toContain("Track details")
@@ -49,7 +74,9 @@ test("manual collapse survives resize, temporary menus close, and content respon
     await waitForUpdate(ui, "Track details")
     expect(ui.captureCharFrame().split("\n")[0]).toContain("»")
     expect(ui.captureCharFrame()).not.toContain("Oboro Loom")
-    expect(ui.captureCharFrame().trimEnd().split("\n").at(-1)).toContain("Settings")
+    expect(ui.captureCharFrame().trimEnd().split("\n").at(-1)).toContain(
+      "Settings",
+    )
     ui.resize(80, 24)
     await ui.flush()
     ui.resize(160, 40)
@@ -88,9 +115,12 @@ test("manual collapse survives resize, temporary menus close, and content respon
 })
 
 test("menu keys are isolated from the content and typing a bracket does not open navigation", async () => {
-  await withCleanConfig(async directory => {
+  await withCleanConfig(async (directory) => {
     const core = await navigationCore(directory)
-    await using ui = await testRender(() => <App core={core} />, { width: 80, height: 24 })
+    await using ui = await testRender(() => <App core={core} />, {
+      width: 80,
+      height: 24,
+    })
     ui.mockInput.pressKey("2")
     await waitForUpdate(ui, "Evening Signal")
     ui.mockInput.pressKey("[")
@@ -123,63 +153,111 @@ test("menu keys are isolated from the content and typing a bracket does not open
   })
 })
 
-test.each(["en", "ru"] as const)("shell and compact menu fit the supported terminal sizes in %s", async language => {
-  const labels = language === "ru"
-    ? { page: "Поиск", library: "Медиатека", settings: "Настройки", system: "Система", help: "Справка", quit: "Выход" }
-    : { page: "Discovery", library: "Library", settings: "Settings", system: "System", help: "Help", quit: "Quit" }
+test.each(["en", "ru"] as const)(
+  "shell and compact menu fit the supported terminal sizes in %s",
+  async (language) => {
+    const labels =
+      language === "ru"
+        ? {
+            page: "Поиск",
+            library: "Медиатека",
+            settings: "Настройки",
+            system: "Система",
+            help: "Справка",
+            quit: "Выход",
+          }
+        : {
+            page: "Discovery",
+            library: "Library",
+            settings: "Settings",
+            system: "System",
+            help: "Help",
+            quit: "Quit",
+          }
 
-  await withCleanConfig(async directory => {
-    const core = await navigationCore(directory, language)
-    await using ui = await testRender(() => <App core={core} />, { width: 160, height: 40 })
+    await withCleanConfig(async (directory) => {
+      const core = await navigationCore(directory, language)
+      await using ui = await testRender(() => <App core={core} />, {
+        width: 160,
+        height: 40,
+      })
 
-    for (const [width, height] of [[160, 40], [112, 30], [112, 14], [112, 13], [111, 30], [80, 24], [32, 12], [31, 12], [24, 10], [22, 8]]) {
-      ui.resize(width, height)
-      await ui.flush()
-      const lines = ui.captureCharFrame().trimEnd().split("\n")
-      expect(lines.length).toBeLessThanOrEqual(height)
-      expect(lines.every(line => Array.from(line).length <= width)).toBe(true)
-      expect(lines[0]).toContain(labels.page)
-      expect(lines.at(-1)).toContain(labels.help)
-      expect(lines.at(-1)).toContain(labels.quit)
-      expect(lines.at(-1)).not.toMatch(/\[|\?|↑↓|Tab|Esc|│/)
-      if (width >= 32) expect(lines.at(-1)).toContain(labels.settings)
+      for (const [width, height] of [
+        [160, 40],
+        [112, 30],
+        [112, 14],
+        [112, 13],
+        [111, 30],
+        [80, 24],
+        [32, 12],
+        [31, 12],
+        [24, 10],
+        [22, 8],
+      ]) {
+        ui.resize(width, height)
+        await ui.flush()
+        const lines = ui.captureCharFrame().trimEnd().split("\n")
+        expect(lines.length).toBeLessThanOrEqual(height)
+        expect(lines.every((line) => Array.from(line).length <= width)).toBe(
+          true,
+        )
+        expect(lines[0]).toContain(labels.page)
+        expect(lines.at(-1)).toContain(labels.help)
+        expect(lines.at(-1)).toContain(labels.quit)
+        expect(lines.at(-1)).not.toMatch(/\[|\?|↑↓|Tab|Esc|│/)
+        if (width >= 40) expect(lines.at(-1)).toContain(labels.settings)
 
-      if (width >= 112 && height >= 14) {
-        expect(lines[0]).toContain(`Oboro Loom · v${version}`)
-        expect(lines[0]).toContain("«")
-        expect(lines.at(-1)).toContain(labels.settings)
-        expect(ui.captureCharFrame().split(labels.settings)).toHaveLength(2)
+        if (width >= 112 && height >= 14) {
+          expect(lines[0]).toContain(`Oboro Loom · v${version}`)
+          expect(lines[0]).toContain("«")
+          expect(lines.at(-1)).toContain(labels.settings)
+          expect(ui.captureCharFrame().split(labels.settings)).toHaveLength(2)
+        }
+
+        if (width < 112 || height < 14) {
+          ui.mockInput.pressKey("[")
+          await waitForUpdate(ui, labels.library)
+          ui.mockInput.pressArrow("right")
+          ui.mockInput.pressArrow("down")
+          ui.mockInput.pressArrow("down")
+          await waitForUpdate(ui, labels.settings)
+          ui.mockInput.pressArrow("left")
+          ui.mockInput.pressEscape()
+          await waitForUpdate(ui, labels.help)
+          expect(ui.captureCharFrame()).not.toContain(labels.system)
+        }
       }
-
-      if (width < 112 || height < 14) {
-        ui.mockInput.pressKey("[")
-        await waitForUpdate(ui, labels.library)
-        ui.mockInput.pressArrow("right")
-        ui.mockInput.pressArrow("down")
-        ui.mockInput.pressArrow("down")
-        await waitForUpdate(ui, labels.settings)
-        ui.mockInput.pressArrow("left")
-        ui.mockInput.pressEscape()
-        await waitForUpdate(ui, labels.help)
-        expect(ui.captureCharFrame()).not.toContain(labels.system)
-      }
-    }
-  })
-})
+    })
+  },
+)
 
 test("footer uses quiet surfaces and provider forms block header, panel and menu actions", async () => {
-  await withCleanConfig(async directory => {
+  await withCleanConfig(async (directory) => {
     const core = await navigationCore(directory)
-    await using ui = await testRender(() => <App core={core} />, { width: 160, height: 40, useMouse: true })
+    await using ui = await testRender(() => <App core={core} />, {
+      width: 160,
+      height: 40,
+      useMouse: true,
+    })
     ui.mockInput.pressKey("5")
     await waitForUpdate(ui, "Spotify")
     const footer = ui.captureSpans().lines.at(-1)!.spans
-    expect(footer.every(span => rgbToHex(span.bg).toLowerCase() === colors.background.toLowerCase())).toBe(true)
-    expect(footer.map(span => span.text).join("")).toMatch(/^ Settings +Help +Quit *$/)
+    expect(
+      footer.every(
+        (span) =>
+          rgbToHex(span.bg).toLowerCase() === colors.background.toLowerCase(),
+      ),
+    ).toBe(true)
+    expect(footer.map((span) => span.text).join("")).toMatch(
+      /^ ○ +Mode · Catalog metadata +Settings +Help +Quit *$/,
+    )
     ui.mockInput.pressArrow("down")
     ui.mockInput.pressArrow("down")
     ui.mockInput.pressKey("e")
     await waitForUpdate(ui, "Client ID")
+    expect(ui.captureCharFrame().trimEnd().split("\n").at(-1)).toMatch(
+      /Help +Quit/,
+    )
     await clickText(ui, "«")
     await clickText(ui, "Settings")
     await ui.mockInput.typeText("[")
@@ -188,7 +266,7 @@ test("footer uses quiet surfaces and provider forms block header, panel and menu
     expect(ui.captureCharFrame()).toContain("Client ID")
     expect(ui.captureCharFrame()).not.toContain("▸ Settings")
     ui.mockInput.pressEscape()
-    await waitForUpdate(ui, "Help")
+    await waitForUpdate(ui, /^(?![\s\S]*Client ID)/)
     expect(ui.captureCharFrame()).toContain("▸ Providers")
   })
 })

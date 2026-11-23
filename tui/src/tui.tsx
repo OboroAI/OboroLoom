@@ -7,6 +7,9 @@ import { AppHeader } from "./components/AppHeader"
 import { NavigationOverlay } from "./components/NavigationOverlay"
 import { NavigationPanel } from "./components/NavigationPanel"
 import { ProviderModal } from "./components/ProviderModal"
+import { DownloadsModal } from "./components/DownloadsModal"
+import { ModeModal } from "./components/ModeModal"
+import { ModelRemovalModal } from "./components/ModelRemovalModal"
 import { colors, layout } from "./constants/tui"
 import { createTuiState } from "./state/tui"
 import type { MusicCore } from "./types/core"
@@ -33,9 +36,7 @@ export function App(props: AppProps) {
           minHeight={0}
           backgroundColor={colors.background}
           opacity={
-            state.providerModalOpen()
-              ? layout.providerModalBackgroundOpacity
-              : 1
+            state.modalOpen() ? layout.providerModalBackgroundOpacity : 1
           }
         >
           <AppHeader state={state} />
@@ -55,6 +56,15 @@ export function App(props: AppProps) {
         </Show>
         <Show when={state.providerModalOpen()}>
           <ProviderModal state={state} />
+        </Show>
+        <Show when={state.downloadsOpen()}>
+          <DownloadsModal state={state} />
+        </Show>
+        <Show when={state.modesOpen()}>
+          <ModeModal state={state} />
+        </Show>
+        <Show when={state.models.removal.isOpen()}>
+          <ModelRemovalModal state={state} />
         </Show>
       </Show>
     </box>

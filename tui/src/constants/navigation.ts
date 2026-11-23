@@ -2,7 +2,11 @@ import { appTitle } from "./app"
 
 export const navigationGroups = [
   { id: "music", label: "Music", tabs: ["Discovery", "Library", "Memory"] },
-  { id: "system", label: "System", tabs: ["Providers", "Model", "Settings"] },
+  {
+    id: "system",
+    label: "System",
+    tabs: ["Providers", "Models & Modes", "Settings"],
+  },
 ] as const
 
 export const navigationTabs = navigationGroups.flatMap((group) => group.tabs)
