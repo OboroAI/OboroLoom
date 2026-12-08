@@ -91,7 +91,7 @@ XDG_CONFIG_HOME="$oboro_test_dir/config" \
 
 ## Версионирование и архив
 
-Версионирование есть. Единый источник версии — [tui/package.json](../tui/package.json), сейчас `0.5.1`. `tui/src/constants/app.ts` читает это значение для интерфейса, `scripts/release.py` — для имени поставки. Корневой private-пакет `music-core` отдельной версии не содержит. Изменение документации само по себе версию не повышает.
+Версионирование есть. Единый источник версии — [tui/package.json](../tui/package.json), сейчас `0.6.0`. `tui/src/constants/app.ts` читает это значение для интерфейса, `scripts/release.py` — для имени поставки. Корневой private-пакет `music-core` отдельной версии не содержит. Изменение документации само по себе версию не повышает.
 
 ```sh
 python3 scripts/release.py ./dist
