@@ -43,6 +43,8 @@ export function createButtonState(props: ButtonProps) {
   return {
     background,
     foreground,
+    descriptionColor: () =>
+      props.active || hover() ? foreground() : colors.muted,
     activate,
     enter: () => setHovered(true),
     leave: () => setHovered(false),

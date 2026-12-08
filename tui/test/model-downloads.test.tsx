@@ -265,7 +265,7 @@ test("Trash removes a cached model and resets dependent availability", async () 
         "Also affected · MERT Mixed, CLAP + MERT",
       )
       expect(ui.captureCharFrame().trimEnd().split("\n").at(-1)).toMatch(
-        /Help +Quit/,
+        /Help  ·  Quit/,
       )
       ui.mockInput.pressTab()
       ui.mockInput.pressEnter()

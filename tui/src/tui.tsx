@@ -6,9 +6,10 @@ import { AppFooter } from "./components/AppFooter"
 import { AppHeader } from "./components/AppHeader"
 import { NavigationOverlay } from "./components/NavigationOverlay"
 import { NavigationPanel } from "./components/NavigationPanel"
-import { ProviderModal } from "./components/ProviderModal"
+import { SetupModal } from "./components/SetupModal"
 import { DownloadsModal } from "./components/DownloadsModal"
-import { ModeModal } from "./components/ModeModal"
+import { ChoiceModal } from "./components/ChoiceModal"
+import { HelpModal } from "./components/HelpModal"
 import { ModelRemovalModal } from "./components/ModelRemovalModal"
 import { colors, layout } from "./constants/tui"
 import { createTuiState } from "./state/tui"
@@ -54,14 +55,28 @@ export function App(props: AppProps) {
         <Show when={state.navigation.menuOpen()}>
           <NavigationOverlay state={state} />
         </Show>
-        <Show when={state.providerModalOpen()}>
-          <ProviderModal state={state} />
+        <Show when={state.setupModalOpen()}>
+          <SetupModal state={state} />
         </Show>
         <Show when={state.downloadsOpen()}>
           <DownloadsModal state={state} />
         </Show>
         <Show when={state.modesOpen()}>
-          <ModeModal state={state} />
+          <ChoiceModal
+            state={state}
+            title={state.t("Select Mode")}
+            picker={state.modePicker}
+          />
+        </Show>
+        <Show when={state.depthOpen()}>
+          <ChoiceModal
+            state={state}
+            title={state.t("Select Depth")}
+            picker={state.depthPicker}
+          />
+        </Show>
+        <Show when={state.helpOpen()}>
+          <HelpModal state={state} />
         </Show>
         <Show when={state.models.removal.isOpen()}>
           <ModelRemovalModal state={state} />

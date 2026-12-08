@@ -12,9 +12,9 @@ export function useTuiLayout(viewport: ContentViewport) {
   const roomyProviderSetup = () =>
     size().width >= layout.providerRoomyWidth &&
     size().height >= layout.providerStackedFormHeight
-  const framedProviderDialog = () =>
+  const paddedProviderDialog = () =>
     size().width >= layout.providerRoomyWidth &&
-    size().height >= layout.providerDialogFrameHeight
+    size().height >= layout.providerDialogPaddingHeight
   const providers = createCardGrid(providerCards, viewport)
   const models = createCardGrid(modelCards, viewport)
 
@@ -24,13 +24,13 @@ export function useTuiLayout(viewport: ContentViewport) {
     hasError: boolean,
   ) {
     const roomy = roomyProviderSetup()
-    const preferred = roomy ? 5 * count - 1 : count
+    const preferred = roomy ? 6 * count - 1 : count
     const modalRows = size().height - 2
     // Compact actions may wrap to two rows when translated.
-    const frameRows = roomy ? 9 : framedProviderDialog() ? 5 : 3
+    const chromeRows = roomy ? 9 : paddedProviderDialog() ? 5 : 3
     const hintRows = hasHint ? layout.providerSetupHintRows + 1 : 0
     const errorRows = hasError ? (roomy ? 3 : 2) : 0
-    const available = modalRows - frameRows - hintRows - errorRows
+    const available = modalRows - chromeRows - hintRows - errorRows
 
     return Math.max(1, Math.min(preferred, available))
   }
@@ -65,20 +65,15 @@ export function useTuiLayout(viewport: ContentViewport) {
     modelRows: models.rows,
     modelCardWidth: models.cardWidth,
     roomyModelCards: models.roomy,
-    showModelSummary: () => height() >= layout.infoPaddingHeight,
-    modelDepthLabel: (label: string) =>
-      height() >= layout.infoPaddingHeight ? label : "Depth",
-    modelRuntimeLabel: () =>
-      height() >= layout.infoPaddingHeight ? "Audio runtime" : "Setup",
     roomyProviderSetup,
-    framedProviderDialog,
+    paddedProviderDialog,
     modelRemovalBodyHeight: () =>
       Math.max(
         1,
         Math.min(
           6,
           size().height -
-            (roomyProviderSetup() ? 10 : framedProviderDialog() ? 6 : 4),
+            (roomyProviderSetup() ? 10 : paddedProviderDialog() ? 6 : 4),
         ),
       ),
     providerSetupFieldRows,

@@ -4,7 +4,9 @@ import { createProviderSetupView } from "./provider-setup"
 import { useRenderer } from "@opentui/solid"
 import { createSignal } from "solid-js"
 import { translate } from "../language"
+import { searchDepthChoices } from "../constants/discovery"
 import { tabs } from "../constants/tui"
+import { createChoicePicker } from "./choice-picker"
 import { createDiscoverySetup } from "./discovery-setup"
 import { createLibraryActions } from "./library-actions"
 import { createInfoState } from "./info"
@@ -13,6 +15,7 @@ import { useTuiKeyboard } from "./keyboard"
 import { useTuiLayout } from "./layout"
 import { createNavigationState } from "./navigation"
 import { createFooterState } from "./footer"
+import { createHelpModal } from "./help-modal"
 import { createProvidersState } from "./providers"
 import { createModelsState } from "./models"
 import { createModePicker } from "./mode-picker"
@@ -54,6 +57,7 @@ export function createTuiState(initialCore: MusicCore) {
     navigate,
     blocked: () => modalOpen() || (setupEditor.busy() && setupEditor.isOpen()),
     leaveInput: () => setEditing(false),
+    extraFooterRows: () => Number(footer.stacked()),
   })
 
   const layout = useTuiLayout(navigation)
@@ -209,9 +213,12 @@ export function createTuiState(initialCore: MusicCore) {
   }
 
   function toggleHelp() {
-    navigation.closeMenu()
-    setEditing(false)
-    setOverlay((current) => (current === "help" ? undefined : "help"))
+    if (helpOpen()) return closeHelp()
+    if (modalOpen() || setupEditor.isOpen()) return
+
+    dismiss()
+    helpModal.reset()
+    setOverlay("help")
   }
 
   function escape() {
@@ -246,28 +253,51 @@ export function createTuiState(initialCore: MusicCore) {
     scrollAlignment: layout.providerScrollAlignment,
   })
 
-  const providerModalOpen = () => tab() === "Providers" && setupEditor.isOpen()
+  const runtimeOpen = () => setupEditor.mode() === "audio"
+  const setupModalOpen = () =>
+    setupEditor.isOpen() && (tab() === "Providers" || runtimeOpen())
   const downloadsOpen = () => overlay() === "downloads"
   const modesOpen = () => overlay() === "modes"
+  const depthOpen = () => overlay() === "depth"
+  const helpOpen = () => overlay() === "help"
   const modalOpen = () =>
-    providerModalOpen() ||
+    setupModalOpen() ||
     downloadsOpen() ||
     modesOpen() ||
+    depthOpen() ||
+    helpOpen() ||
     models.removal.isOpen()
-  const closeModes = () => setOverlay(undefined)
-  const openModes = () => {
+
+  const closeOverlay = () => setOverlay(undefined)
+  function openPicker(next: "modes" | "depth") {
     if (modalOpen() || setupEditor.isOpen()) return
+
     dismiss()
-    setOverlay("modes")
+    setOverlay(next)
   }
+
   const modePicker = createModePicker({
     setup,
     available: models.available,
     isOpen: modesOpen,
-    close: closeModes,
+    close: closeOverlay,
     t,
   })
-  const closeDownloads = () => setOverlay(undefined)
+  const depthPicker = createChoicePicker({
+    choices: searchDepthChoices,
+    selected: setup.depth,
+    canSelect: setup.canConfigure,
+    isOpen: depthOpen,
+    error: setup.error,
+    save: (depth) => setup.configure({ depth }),
+    close: closeOverlay,
+    t,
+  })
+
+  const helpModal = createHelpModal()
+  const closeHelp = closeOverlay
+
+  const closeDownloads = closeOverlay
   const openDownloads = () => {
     if (setupEditor.isOpen()) return
     dismiss()
@@ -279,6 +309,7 @@ export function createTuiState(initialCore: MusicCore) {
     width: navigation.width,
     leadingWidth: () => models.downloads.buttonWidth,
     mode: modePicker.title,
+    depth: depthPicker.title,
     back: () =>
       !modalOpen() &&
       Boolean(
@@ -311,7 +342,9 @@ export function createTuiState(initialCore: MusicCore) {
     overlay,
     downloadKey: (name, shift) =>
       models.downloads.key(name, shift, closeDownloads),
-    modeKey: modePicker.key,
+    pickerKey: (name, shift) =>
+      (depthOpen() ? depthPicker : modePicker).key(name, shift),
+    helpKey: (name) => helpModal.key(name),
     removalOpen: models.removal.isOpen,
     removalKey: models.removal.key,
     navigation,
@@ -322,6 +355,7 @@ export function createTuiState(initialCore: MusicCore) {
     pageSize: list.pageSize,
     openTrack,
     setupEditor,
+    setupModalOpen,
     openConnectCatalog,
     openAddTrack,
     resetCatalog,
@@ -341,8 +375,14 @@ export function createTuiState(initialCore: MusicCore) {
     models,
     modePicker,
     modesOpen,
-    openModes,
-    closeModes,
+    openModes: () => openPicker("modes"),
+    depthPicker,
+    depthOpen,
+    openDepth: () => openPicker("depth"),
+    helpModal,
+    helpOpen,
+    closeHelp,
+    runtimeOpen,
     memory,
     actions,
     search,
@@ -350,6 +390,7 @@ export function createTuiState(initialCore: MusicCore) {
     layout,
     navigation,
     footer,
+    discoveryControlsDisabled: () => modalOpen() || !setup.canConfigure(),
     info,
     tab,
     overlay,
@@ -363,7 +404,7 @@ export function createTuiState(initialCore: MusicCore) {
     resetCatalog,
     showDefaultCatalogAction,
     catalogActionError: catalog.error,
-    providerModalOpen,
+    setupModalOpen,
     modalOpen,
     downloadsOpen,
     openDownloads,

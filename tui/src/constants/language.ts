@@ -8,6 +8,7 @@ export const russian: Record<string, string> = {
   "Clear all": "Очистить всё",
   "No notifications": "Нет уведомлений",
   "Select Mode": "Выбрать режим",
+  "Select Depth": "Выбрать глубину",
   Unavailable: "Недоступен",
   Downloads: "Загрузки",
   Environment: "Окружение",
@@ -60,36 +61,20 @@ export const russian: Record<string, string> = {
   "Checking model…": "Проверка модели…",
   "Downloading…": "Скачивание…",
   "Russian weights": "Веса переводчика",
-  Engine: "Движок",
-  "Apple GPU · Metal (MPS)": "GPU Mac · Metal (MPS)",
-  "Search titles, artists and tags without a neural model.":
-    "Поиск по названиям, исполнителям и тегам без нейросети.",
-  "Find music from a description or a reference recording.":
-    "Поиск музыки по описанию или похожему звучанию записи.",
-  "Compare descriptions and recordings with a music-trained CLAP.":
-    "Сравнение описаний и записей через CLAP, обученный на музыке.",
-  "Find similar recordings from audio. Text search is unavailable.":
-    "Поиск похожих записей по аудио. Текстовый поиск недоступен.",
-  "Compare audio using several MERT layers. Shares the MERT weights.":
-    "Сравнение аудио по нескольким слоям MERT. Использует те же веса.",
-  "Match music and descriptions. Requires the separate MuQ Python environment.":
-    "Сравнение музыки и описаний. Нужно отдельное Python-окружение MuQ.",
-  "Combine CLAP and MERT rankings from the same audio reference.":
-    "Объединение рейтингов CLAP и MERT по одному аудиореференсу.",
-  "Runs local neural models on the selected device.":
-    "Запускает локальные нейросети на выбранном устройстве.",
-  "CPU uses the processor; MPS uses the Mac GPU through PyTorch.":
-    "CPU — процессор; MPS — графический процессор Mac через PyTorch.",
-  "Runs the analyzer and its installed model dependencies.":
-    "Запускает анализатор и установленные зависимости моделей.",
-  "Stores downloaded model files for local inference.":
-    "Хранит скачанные веса для локального запуска моделей.",
-  "Decodes audio and prepares fragments for the model.":
-    "Декодирует аудио и готовит фрагменты для модели.",
-  "Reads audio duration, streams and file metadata.":
-    "Читает длительность, аудиопотоки и метаданные файла.",
-  "Audio modes need Python dependencies, FFmpeg and downloaded weights. Importing music does not run the models.":
-    "Для аудиорежимов нужны Python-зависимости, FFmpeg и скачанные веса. Импорт музыки не запускает модели.",
+  "Search by title, artist or tags. No audio files needed.":
+    "Ищет по названию, исполнителю и тегам. Аудиофайлы не нужны.",
+  "Describe a sound, such as soft piano, or pick a track to find similar recordings.":
+    "Опишите звук, например «тихое пианино», или выберите трек, чтобы найти похожие записи.",
+  "Match a description or a reference track with a version of CLAP trained on music.":
+    "Ищет по описанию или треку с помощью версии CLAP, обученной на музыке.",
+  "Pick a track or a clip to find similar recordings by sound. Requires audio input.":
+    "Находит похожее звучание по треку или фрагменту. Для поиска нужна запись.",
+  "Compare a track or clip using three layers of MERT. Uses the same download as MERT.":
+    "Сравнивает трек или фрагмент по трём слоям MERT. Повторно скачивать модель не нужно.",
+  "Search by track or by a detailed description. MuQ accepts longer text than CLAP.":
+    "Ищет по треку или подробному описанию. MuQ принимает более длинные запросы, чем CLAP.",
+  "Pick a track or clip. CLAP and MERT each rank the matches, then combine their results.":
+    "Ищет по треку или фрагменту. Объединяет два списка совпадений от CLAP и MERT.",
   "Search tracks": "Поиск треков",
   "Filter library": "Поиск в медиатеке",
   Filter: "Фильтр",
@@ -121,6 +106,41 @@ export const russian: Record<string, string> = {
   "? keys": "? клавиши",
   "No tracks yet.": "Медиатека пуста.",
   "Keyboard shortcuts": "Клавиши управления",
+  "Menu & tabs": "Меню и вкладки",
+  Lists: "Списки",
+  General: "Общее",
+  "Select, switch group or open a section":
+    "Выбрать, сменить группу или открыть",
+  "Open a tab": "Открыть вкладку",
+  "Switch tabs": "Переключать вкладки",
+  "Switch tabs outside text fields": "Вкладки вне полей ввода",
+  "Focus search": "Фокус на поиск",
+  "Search or open track details": "Поиск или карточка трека",
+  "Select a track": "Выбор трека",
+  "Move by a page": "Листать страницу",
+  "On a track: play, link or credits": "На треке: слушать, ссылка, кредиты",
+  "Reference, fragment, description, filters":
+    "Референс, фрагмент, описание и фильтры",
+  "Cancel a search or reset results": "Отменить поиск или сбросить результаты",
+  "Like, dislike or mark as known": "Нравится, не нравится, знакомый",
+  "Similar recordings or a fragment": "Похожие записи или фрагмент",
+  "Category, import music, build index": "Категория, импорт, индекс",
+  "Smart queue, shown in Memory": "Умная очередь в Истории",
+  "Add a track": "Добавить трек",
+  "Import a music folder (Local tracks)": "Импорт папки (локальные треки)",
+  "Select a saved search, replay its settings":
+    "Выбрать запрос, повторить настройки",
+  "Edit, play a favorite, remove rating": "Правка, повтор, снять оценку",
+  "Play tracks in the smart queue": "Слушать умную очередь",
+  "Select, toggle, test or configure": "Выбрать, вкл/выкл, тест, настроить",
+  "Reload the catalog": "Обновить каталог",
+  "Connect a JSON catalog": "Подключить JSON-каталог",
+  "Use the default catalog": "Основной каталог",
+  "Switch fields in forms": "Переключать поля в формах",
+  "Cycle a select field": "Менять значение селекта",
+  "Save in forms": "Сохранить в форме",
+  "Close a view or cancel a search": "Закрыть или отменить",
+  "Show this help": "Показать справку",
   "Play queue": "Слушать очередь",
   "External only": "Вне медиатеки",
   "Hide seen": "Скрыть виденное",
@@ -320,10 +340,23 @@ export const onboardingRussian: Record<string, string> = {
   Vocals: "Вокал",
   Diversity: "Разнообразие",
   Depth: "Глубина",
+  Fast: "Быстро",
+  Balance: "Баланс",
+  Deep: "Глубоко",
+  "Scan up to 72 tracks for a short list of up to 12 matches.":
+    "Проверяет до 72 треков и выдаёт до 12 совпадений.",
+  "Compare up to 200 tracks and return up to 24 matches.":
+    "Сравнивает до 200 треков и выдаёт до 24 совпадений.",
+  "Explore up to 400 tracks for up to 36 matches. Audio analysis can take longer.":
+    "Проверяет до 400 треков и выдаёт до 36 совпадений. Анализ аудио может занять больше времени.",
+  Audio: "Аудио",
   "Audio runtime": "Окружение моделей",
   "Save runtime": "Сохранить",
   Weights: "Папка весов",
   Device: "Устройство",
+  Auto: "Авто",
+  "Clearing a field applies Auto detection.":
+    "Очистка поля включает автообнаружение.",
   "Auto · interpreter or path to venv python":
     "Путь к Python окружения, пусто — автоматически",
   "Auto · model cache directory": "Папка весов, пусто — автоматически",
@@ -356,8 +389,8 @@ export const onboardingRussian: Record<string, string> = {
   Cancelled: "Отменено",
   "Choose an audio model in Models & Modes or with --model to search a fragment.":
     "Для поиска по фрагменту выберите аудиомодель во вкладке «Модели и режимы».",
-  "Model loaded · FFmpeg and ffprobe available":
-    "Модель загружена, FFmpeg и ffprobe доступны",
+  "Model loaded · FFmpeg and FFprobe available":
+    "Модель загружена, FFmpeg и FFprobe доступны",
   "Preparing model weights…": "Подготовка весов модели…",
   "Preparing Russian translator…": "Подготовка русского переводчика…",
   "Checking model and decoder…": "Проверка модели и декодера…",

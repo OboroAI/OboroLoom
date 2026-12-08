@@ -13,8 +13,6 @@ export function translate(text: string, language?: string): string {
     return `${onboardingRussian["Required field"]} · ${onboardingRussian[field] ?? field}`
   }
 
-  const depth = /^Depth · (.+)$/.exec(text)
-  if (depth) return `Глубина · ${depth[1]}`
   const count = /^(\d+) (tracks?|matches?|candidates?)(.*)$/.exec(text)
   if (count) {
     const label = count[2].startsWith("track")

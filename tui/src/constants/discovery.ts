@@ -17,7 +17,25 @@ export const modelChoices = [
   { id: "hybrid", label: "CLAP + MERT · experimental audio" },
 ] as const
 
-export const searchDepths = ["fast", "balanced", "deep"] as const
+export const searchDepthChoices = [
+  {
+    id: "fast",
+    title: "Fast",
+    description: "Scan up to 72 tracks for a short list of up to 12 matches.",
+  },
+  {
+    id: "balanced",
+    title: "Balance",
+    description: "Compare up to 200 tracks and return up to 24 matches.",
+  },
+  {
+    id: "deep",
+    title: "Deep",
+    description:
+      "Explore up to 400 tracks for up to 36 matches. Audio analysis can take longer.",
+  },
+] as const
+export const searchDepths = searchDepthChoices.map(({ id }) => id)
 export const audioDevices = ["cpu", "mps"] as const
 export const audioFields = [
   "python",

@@ -58,6 +58,7 @@ export const providerSetupHints = {
   connect: "Choose the JSON catalog you want to search in Local tracks.",
   import:
     "Enter a music folder to scan for audio or a JSON catalog to import into Local tracks.",
+  audio: "Clearing a field applies Auto detection.",
 } as const
 
 export const providerForms = {

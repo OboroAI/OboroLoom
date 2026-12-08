@@ -1,3 +1,4 @@
+import type { MouseEvent } from "@opentui/core"
 import type { SetupEditorState } from "./setup"
 import type { SearchRequest } from "./search"
 import type { Accessor, JSX } from "solid-js"
@@ -11,9 +12,16 @@ import type { NavigationState } from "./navigation"
 export type Tab = (typeof tabs)[number]
 export type SearchTab = (typeof searchTabs)[number]
 export type InfoTab = Exclude<Tab, SearchTab | "Providers" | "Models & Modes">
-export type Overlay = "help" | "track" | "downloads" | "modes"
+export type Overlay = "help" | "track" | "downloads" | "modes" | "depth"
 export interface ModalLayerProps {
   children: JSX.Element
+}
+export interface SurfaceBorderProps {
+  color: string
+}
+export interface ShortcutGroup {
+  title: string
+  items: [string, string][]
 }
 export interface SearchView {
   query: string
@@ -44,11 +52,15 @@ export interface LineProps {
   color?: string
   grow?: boolean
   width?: number
+  onMouseDown?: (event: MouseEvent) => void
 }
 
 export interface ButtonProps {
   appearance?: "control" | "shell"
   label: string
+  description?: string
+  paddingX?: number
+  paddingY?: number
   color?: string
   action: () => void
   active?: boolean
@@ -140,12 +152,14 @@ export interface KeyboardActions {
   navigate: (tab: Tab) => void
   overlay: Accessor<Overlay | undefined>
   downloadKey: (name: string, shift: boolean) => void
-  modeKey: (name: string, shift: boolean) => void
+  pickerKey: (name: string, shift: boolean) => void
+  helpKey: (name: string) => void
   removalOpen: () => boolean
   removalKey: (name: string) => void
   tab: Accessor<Tab>
   reloadCatalog: () => Promise<void>
   setupEditor: SetupEditorState
+  setupModalOpen: Accessor<boolean>
   setupShortcut: (key: string) => boolean
   openConnectCatalog: () => void
   openAddTrack: () => void

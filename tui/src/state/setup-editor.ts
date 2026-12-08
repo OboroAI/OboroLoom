@@ -94,6 +94,7 @@ export function createSetupEditor(
     const id = provider()
     if (id) return providerSetupHints[id]
     const current = mode()
+    if (current === "audio") return providerSetupHints.audio
     if (current === "connect" || current === "import")
       return providerSetupHints[current]
   }
@@ -158,6 +159,31 @@ export function createSetupEditor(
     setError(undefined)
   }
 
+  function cycleOptions(key: SetupFormField, offset: number) {
+    const options = form()?.fields.find((item) => item.key === key)?.options
+    if (!options || busy()) return false
+
+    const index = options.findIndex(
+      (option) => option.value === (values[key] ?? ""),
+    )
+    const next = options[(index + offset + options.length) % options.length]
+    setValues(key, next.value)
+    setError(undefined)
+    return true
+  }
+
+  const selectFocused = () => {
+    const current = field()
+    return Boolean(
+      current && form()?.fields.find((item) => item.key === current)?.options,
+    )
+  }
+
+  function cycleFocusedOptions(offset: number) {
+    const current = field()
+    return current ? cycleOptions(current, offset) : false
+  }
+
   async function submit() {
     const current = mode()
     if (!current || busy()) return
@@ -191,6 +217,7 @@ export function createSetupEditor(
   }
 
   return {
+    mode,
     hint,
     form,
     values,
@@ -202,6 +229,9 @@ export function createSetupEditor(
     close,
     focusField,
     cycleField,
+    cycleOptions,
+    cycleFocusedOptions,
+    selectFocused,
     setValue,
     setScrollbox,
     submit,

@@ -3,6 +3,7 @@ import { rgbToHex } from "@opentui/core"
 import { testRender } from "@opentui/solid"
 import { version } from "../package.json"
 import { colors } from "../src/constants/tui"
+import { loadMusicCore } from "../src/core"
 import { App } from "../src/tui"
 import { clickText, navigationCore } from "../test-support/navigation"
 import { waitForUpdate, withCleanConfig } from "../test-support/app"
@@ -249,14 +250,14 @@ test("footer uses quiet surfaces and provider forms block header, panel and menu
       ),
     ).toBe(true)
     expect(footer.map((span) => span.text).join("")).toMatch(
-      /^ ○ +Mode · Catalog metadata +Settings +Help +Quit *$/,
+      /^ ○ {2}Mode: Catalog metadata  ·  Depth: Balance  ·  Audio runtime +Settings  ·  Help  ·  Quit *$/,
     )
     ui.mockInput.pressArrow("down")
     ui.mockInput.pressArrow("down")
     ui.mockInput.pressKey("e")
     await waitForUpdate(ui, "Client ID")
     expect(ui.captureCharFrame().trimEnd().split("\n").at(-1)).toMatch(
-      /Help +Quit/,
+      /Help  ·  Quit/,
     )
     await clickText(ui, "«")
     await clickText(ui, "Settings")
@@ -268,5 +269,49 @@ test("footer uses quiet surfaces and provider forms block header, panel and menu
     ui.mockInput.pressEscape()
     await waitForUpdate(ui, /^(?![\s\S]*Client ID)/)
     expect(ui.captureCharFrame()).toContain("▸ Providers")
+
+    await clickText(ui, "Audio runtime")
+    await waitForUpdate(ui, "Save runtime")
+    ui.mockInput.pressEscape()
+    await waitForUpdate(ui, /^(?![\s\S]*Save runtime)/)
+  })
+})
+
+test("Audio runtime keeps the current screen visible and cycles the device select", async () => {
+  await withCleanConfig(async (directory) => {
+    const core = await navigationCore(directory)
+    await using ui = await testRender(() => <App core={core} />, {
+      width: 136,
+      height: 36,
+      useMouse: true,
+    })
+
+    await clickText(ui, "Audio runtime")
+    await waitForUpdate(ui, "Save runtime")
+    expect(ui.captureCharFrame()).toContain("▸ Discovery")
+
+    ui.mockInput.pressTab()
+    ui.mockInput.pressTab()
+    ui.mockInput.pressArrow("right")
+    await ui.waitForFrame((frame) => /◀ cpu ▶/.test(frame))
+    ui.mockInput.pressArrow("right")
+    await ui.waitForFrame((frame) => /◀ mps ▶/.test(frame))
+
+    ui.mockInput.pressEnter()
+    await waitForUpdate(ui, /^(?![\s\S]*Cancel)/)
+    const saved = await loadMusicCore(core.path)
+    expect(saved.discovery.settings.device).toBe("mps")
+    await saved.close()
+
+    await clickText(ui, "Audio runtime")
+    await ui.waitForFrame((frame) => /◀ mps ▶/.test(frame))
+    ui.resize(22, 8)
+    await waitForUpdate(ui, "Cancel")
+    await clickText(ui, "Cancel")
+    await ui.waitFor(() => !ui.renderer.root.findDescendantById("ffprobe"))
+    expect(ui.captureCharFrame().split("\n")[0]).toContain("Discovery")
+    const reopened = await loadMusicCore(core.path)
+    expect(reopened.discovery.settings.device).toBe("mps")
+    await reopened.close()
   })
 })

@@ -3,42 +3,43 @@ import { modelChoices } from "./discovery"
 const modelDescriptions = {
   metadata: {
     title: "Catalog metadata",
-    description: "Search titles, artists and tags without a neural model.",
+    description: "Search by title, artist or tags. No audio files needed.",
     status: "No weights needed",
   },
   clap: {
     title: "CLAP",
-    description: "Find music from a description or a reference recording.",
+    description:
+      "Describe a sound, such as soft piano, or pick a track to find similar recordings.",
     status: "Audio model",
   },
   "music-clap": {
     title: "Music-CLAP",
     description:
-      "Compare descriptions and recordings with a music-trained CLAP.",
+      "Match a description or a reference track with a version of CLAP trained on music.",
     status: "Audio model",
   },
   mert: {
     title: "MERT",
     description:
-      "Find similar recordings from audio. Text search is unavailable.",
+      "Pick a track or a clip to find similar recordings by sound. Requires audio input.",
     status: "Experimental",
   },
   "mert-mixed": {
     title: "MERT Mixed",
     description:
-      "Compare audio using several MERT layers. Shares the MERT weights.",
+      "Compare a track or clip using three layers of MERT. Uses the same download as MERT.",
     status: "Experimental",
   },
   muq: {
     title: "MuQ-MuLan",
     description:
-      "Match music and descriptions. Requires the separate MuQ Python environment.",
+      "Search by track or by a detailed description. MuQ accepts longer text than CLAP.",
     status: "Experimental",
   },
   hybrid: {
     title: "CLAP + MERT",
     description:
-      "Combine CLAP and MERT rankings from the same audio reference.",
+      "Pick a track or clip. CLAP and MERT each rank the matches, then combine their results.",
     status: "Experimental",
   },
 } as const
@@ -64,28 +65,3 @@ export const modelDependencies = {
   muq: ["muq"],
   hybrid: ["clap", "mert"],
 } as const
-
-export const modelEngine = "PyTorch"
-
-export const modelRuntimeFields = [
-  {
-    key: "python",
-    label: "Python",
-    description: "Runs the analyzer and its installed model dependencies.",
-  },
-  {
-    key: "modelCache",
-    label: "Weights",
-    description: "Stores downloaded model files for local inference.",
-  },
-  {
-    key: "ffmpeg",
-    label: "FFmpeg",
-    description: "Decodes audio and prepares fragments for the model.",
-  },
-  {
-    key: "ffprobe",
-    label: "ffprobe",
-    description: "Reads audio duration, streams and file metadata.",
-  },
-] as const

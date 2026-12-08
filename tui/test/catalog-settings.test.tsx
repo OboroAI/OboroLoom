@@ -35,7 +35,7 @@ test("first run exposes every tab and can create a local catalog from Library", 
     ui.mockInput.pressKey("3")
     await ui.waitForFrame((frame) => frame.includes("Saved searches"))
     ui.mockInput.pressKey("4")
-    await ui.waitForFrame((frame) => frame.includes("Mode · Catalog metadata"))
+    await ui.waitForFrame((frame) => frame.includes("Mode: Catalog metadata"))
     ui.mockInput.pressKey("5")
     await waitForUpdate(ui, /Local tracks +Catalog +●/)
     const providers = await ui.waitForFrame((frame) => /ListenBrainz +On/.test(frame) && /Local tracks +Catalog/.test(frame))

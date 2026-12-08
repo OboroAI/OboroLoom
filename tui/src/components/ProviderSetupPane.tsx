@@ -58,7 +58,7 @@ export function ProviderSetupPane({ state }: StateProps) {
                   field={field}
                   editor={editor}
                   t={t}
-                  framed={roomy()}
+                  roomy={roomy()}
                 />
               </box>
             )}
@@ -72,7 +72,13 @@ export function ProviderSetupPane({ state }: StateProps) {
           </text>
         )}
       </Show>
-      <box flexDirection="row" flexWrap="wrap" columnGap={1} flexShrink={0}>
+      <box
+        flexDirection="row"
+        flexWrap="wrap"
+        columnGap={1}
+        flexShrink={0}
+        justifyContent="flex-end"
+      >
         <Button
           label={providerSetup.actionLabel()}
           action={editor.submit}

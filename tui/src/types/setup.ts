@@ -19,12 +19,17 @@ export type SetupFormValues = Partial<Record<SetupFormField, string>>
 export type SetupFormAction = (typeof providerFormActions)[number]
 export type SetupFormFocus = SetupFormField | SetupFormAction
 export type SetupEditorState = ReturnType<typeof createSetupEditor>
+export interface SetupFieldOption {
+  value: string
+  label: string
+}
 export interface SetupFieldDefinition {
   key: SetupFormField
   label: string
-  example: string
+  example?: string
   secret?: boolean
   optional?: boolean
+  options?: readonly SetupFieldOption[]
 }
 export interface SetupFormDefinition {
   title: string
@@ -47,7 +52,7 @@ export type SetupEditorProps = {
   t: (label: string) => string
 }
 export type SetupFieldProps = SetupEditorProps & { field: SetupFieldDefinition }
-export type SetupInputProps = SetupFieldProps & { framed?: boolean }
+export type SetupInputProps = SetupFieldProps & { roomy?: boolean }
 
 export type ProviderSetupLayout = Pick<
   ReturnType<typeof useTuiLayout>,

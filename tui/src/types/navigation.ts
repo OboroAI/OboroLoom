@@ -9,6 +9,7 @@ export interface NavigationOptions {
   blocked: Accessor<boolean>
   navigate: (tab: Tab) => void
   leaveInput: () => void
+  extraFooterRows: Accessor<number>
 }
 
 export interface ContentViewport {

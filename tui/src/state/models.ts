@@ -3,9 +3,7 @@ import { createEffect, createMemo, createSignal, on } from "solid-js"
 import { prepareWeights, verifyLocalAnalyzer } from "../audio-setup"
 import { removeModel } from "../model-installation"
 import { modelActionSymbols } from "../constants/model-installation"
-import { modelEngine, modelRuntimeFields } from "../constants/models"
 import { colors } from "../constants/tui"
-import { singleLine } from "../format"
 import type { ModelCardDefinition, ModelsStateOptions } from "../types/models"
 import type { ButtonProps, SettingsCardProps } from "../types/tui"
 import type { AcousticModel } from "../types/discovery"
@@ -136,44 +134,12 @@ export function createModelsState({
     }
   }
 
-  const runtimeRows = createMemo(() => [
-    {
-      label: t("Engine"),
-      value: modelEngine,
-      description: t("Runs local neural models on the selected device."),
-    },
-    {
-      label: t("Device"),
-      value:
-        setup.runtime().device === "mps" ? t("Apple GPU · Metal (MPS)") : "CPU",
-      description: t(
-        "CPU uses the processor; MPS uses the Mac GPU through PyTorch.",
-      ),
-    },
-    ...modelRuntimeFields.map(({ key, label, description }) => ({
-      label: t(label),
-      value: singleLine(setup.runtime()[key]),
-      description: t(description),
-    })),
-  ])
-
   return {
     card,
     available: health.available,
     downloads,
     removal,
-    runtimeRows,
     setScroll,
-    canSelect,
     cancel: health.cancelAll,
-    translatorButton: (): ButtonProps => ({
-      label: t(
-        health.results().translator === "downloading"
-          ? "Downloading…"
-          : "Russian weights",
-      ),
-      action: () => health.run("translator", "install"),
-      disabled: !canSelect(),
-    }),
   }
 }

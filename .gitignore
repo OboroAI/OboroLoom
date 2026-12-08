@@ -60,6 +60,7 @@ SKILL.md
 skills/
 .codex/
 .claude/
+.qwen/
 .cursor/
 .serena/
 .opencode/

@@ -24,7 +24,8 @@ export function createNavigationState(options: NavigationOptions) {
   const docked = () => canDock() && !collapsed()
   const chromeHeight = () =>
     height() >= navigationLayout.separatorHeight ? 2 : 1
-  const contentHeight = () => height() - chromeHeight() * 2
+  const footerHeight = () => chromeHeight() + options.extraFooterRows()
+  const contentHeight = () => height() - chromeHeight() - footerHeight()
 
   createEffect(() => setHighlighted(options.tab()))
 
@@ -105,6 +106,7 @@ export function createNavigationState(options: NavigationOptions) {
     switchGroup,
     confirm: () => selectTab(highlighted()),
     chromeHeight,
+    footerHeight,
     contentWidth: () => width() - (docked() ? navigationLayout.panelWidth : 0),
     contentHeight,
     menuWidth: () => Math.min(navigationLayout.panelWidth, width()),

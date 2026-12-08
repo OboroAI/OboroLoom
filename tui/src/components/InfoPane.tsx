@@ -28,7 +28,7 @@ export function InfoPane({ state, tab }: InfoPaneProps) {
         fallback={
           <scrollbox
             focusable
-            focused={!state.navigation.menuOpen()}
+            focused={!state.modalOpen() && !state.navigation.menuOpen()}
             flexGrow={1}
             minHeight={0}
           >

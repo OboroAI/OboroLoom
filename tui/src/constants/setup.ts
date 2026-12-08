@@ -76,11 +76,19 @@ export const setupForms = {
         label: "Weights",
         example: "Auto · model cache directory",
       },
-      { key: "device", label: "Device", example: "Auto · cpu or mps" },
+      {
+        key: "device",
+        label: "Device",
+        options: [
+          { value: "", label: "Auto" },
+          { value: "cpu", label: "cpu" },
+          { value: "mps", label: "mps" },
+        ],
+      },
       { key: "ffmpeg", label: "FFmpeg", example: "Auto · executable or path" },
       {
         key: "ffprobe",
-        label: "ffprobe",
+        label: "FFprobe",
         example: "Auto · executable or path",
       },
     ],

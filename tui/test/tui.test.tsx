@@ -156,7 +156,7 @@ test("information tabs reflect completed Discovery searches and the configured c
     await ui.waitForFrame((frame) => frame.includes("Saved searches") && /quarry +1 match/.test(frame))
 
     ui.mockInput.pressKey("4")
-    await ui.waitForFrame((frame) => frame.includes("Depth · balanced"))
+    await ui.waitForFrame((frame) => frame.startsWith(" »  Models & Modes"))
     ui.mockInput.pressKey("END")
     await ui.waitForFrame((frame) => frame.includes("Catalog metadata") && frame.includes("Last search · quarry")
       && frame.includes("1 candidate") && frame.includes("Audio analyzed · 0"))
@@ -224,6 +224,6 @@ test("catalog reload propagates disk errors and replaces tracks and search stati
     expect(library).not.toContain("Evening Radial")
 
     ui.mockInput.pressKey("4")
-    await ui.waitForFrame((frame) => frame.includes("Mode · Catalog metadata") && !frame.includes("Last search"))
+    await ui.waitForFrame((frame) => frame.startsWith(" »  Models & Modes") && !frame.includes("Last search"))
   })
 })

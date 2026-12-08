@@ -1,3 +1,4 @@
+import { Show } from "solid-js"
 import { colors } from "../constants/tui"
 import { createButtonState } from "../state/button"
 import { onLeftClick } from "../state/pointer"
@@ -16,6 +17,7 @@ export function Line(props: LineProps) {
       flexShrink={props.grow ? 1 : 0}
       minWidth={0}
       width={props.width}
+      onMouseDown={props.onMouseDown}
     >
       {props.children}
     </text>
@@ -28,9 +30,10 @@ export function Button(props: ButtonProps) {
   return (
     <box
       backgroundColor={state.background()}
-      height={1}
+      height={props.description ? "auto" : 1}
       width={props.width}
-      paddingX={1}
+      paddingX={props.paddingX ?? 1}
+      paddingY={props.paddingY}
       flexShrink={0}
       overflow={props.appearance === "shell" ? "visible" : "hidden"}
       onMouseOver={state.enter}
@@ -40,6 +43,18 @@ export function Button(props: ButtonProps) {
       <Line color={state.foreground()} grow={props.width !== undefined}>
         {props.label}
       </Line>
+      <Show when={props.description}>
+        {(description) => (
+          <text
+            marginLeft={2}
+            fg={state.descriptionColor()}
+            wrapMode="word"
+            selectable={false}
+          >
+            {description()}
+          </text>
+        )}
+      </Show>
     </box>
   )
 }

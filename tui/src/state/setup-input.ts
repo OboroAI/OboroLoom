@@ -22,13 +22,14 @@ export function useSetupInput(props: SetupInputProps) {
     },
     value: () => editor.values[field.key] ?? "",
     setValue: (value: string) => editor.setValue(field.key, value),
+    cycle: (offset: number) => editor.cycleOptions(field.key, offset),
     background: () =>
-      props.framed && focused() ? colors.fieldFocus : colors.panel,
+      props.roomy && focused() ? colors.fieldFocus : colors.panel,
     placeholder: () =>
-      t(
-        field.secret && editor.hasSavedSecret(field.key)
-          ? "Saved · leave blank to keep"
-          : field.example,
-      ),
+      field.secret && editor.hasSavedSecret(field.key)
+        ? t("Saved · leave blank to keep")
+        : field.example
+          ? t(field.example)
+          : undefined,
   }
 }

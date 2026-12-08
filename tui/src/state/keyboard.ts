@@ -42,11 +42,25 @@ function handleFocusKey(key: KeyEvent, actions: KeyboardActions) {
     return true
   }
 
+  if (
+    editor.isOpen() &&
+    editor.selectFocused() &&
+    !key.ctrl &&
+    !key.meta &&
+    !key.super &&
+    (key.name === "return" || key.name === "left" || key.name === "right")
+  ) {
+    key.preventDefault()
+    if (key.name === "return") void editor.submit()
+    else editor.cycleFocusedOptions(key.name === "left" ? -1 : 1)
+    return true
+  }
+
   if (key.name !== "tab") return false
   key.preventDefault()
   const offset = key.shift ? -1 : 1
 
-  if (editor.isOpen()) editor.cycleField(offset, actions.tab() === "Providers")
+  if (editor.isOpen()) editor.cycleField(offset, actions.setupModalOpen())
   else actions.cycle(offset)
 
   return true
@@ -140,9 +154,14 @@ function handleModalKey(key: KeyEvent, actions: KeyboardActions) {
     actions.downloadKey(key.name, key.shift)
     return true
   }
-  if (actions.overlay() === "modes") {
+  if (actions.overlay() === "modes" || actions.overlay() === "depth") {
     key.preventDefault()
-    actions.modeKey(key.name, key.shift)
+    actions.pickerKey(key.name, key.shift)
+    return true
+  }
+  if (actions.overlay() === "help") {
+    key.preventDefault()
+    actions.helpKey(key.name)
     return true
   }
   return false

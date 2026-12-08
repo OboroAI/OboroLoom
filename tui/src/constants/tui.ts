@@ -1,3 +1,5 @@
+import type { ShortcutGroup } from "../types/tui"
+
 export const colors = {
   background: "#211E2A",
   surface: "#292534",
@@ -35,7 +37,6 @@ export const scrollStep = 3
 export const layout = {
   minWidth: 22,
   minHeight: 8,
-  footerActionsPadding: 6,
 
   trackDetailsWidth: 92,
   trackDetailsHeight: 13,
@@ -58,67 +59,87 @@ export const layout = {
   providerSetupWidth: 68,
   providerRoomyWidth: 42,
   providerRoomyHeight: 18,
-  providerDialogFrameHeight: 12,
+  providerDialogPaddingHeight: 12,
   providerStackedFormHeight: 25,
   providerSetupHintRows: 3,
+  shortcutKeyWidth: 17,
 
   searchMarginHeight: 13,
   searchResultsMarginHeight: 18,
   infoPaddingHeight: 11,
 }
 
-export const shortcuts = [
-  ["[", "Toggle navigation"],
-  [
-    "↑↓ / ←→ / Enter in menu",
-    "Select a section, switch group or open the section",
-  ],
-  ["1–6", "Open a tab"],
-  ["Tab / Shift+Tab", "Switch tabs"],
-  ["← / →", "Switch tabs outside text fields"],
-  ["/", "Focus search"],
-  ["Enter", "Search or open track details"],
-  ["↑ / ↓   j / k", "Select a track"],
-  [
-    "o in Discovery",
-    "Search options: reference, fragment, description and filters",
-  ],
-  [
-    "x / r in Discovery",
-    "Cancel the running search or reset completed results",
-  ],
-  [
-    "l / d / n in Discovery",
-    "Like, dislike or mark the selected track as known",
-  ],
-  ["s / f in Library", "Find similar recordings or choose a fragment"],
-  [
-    "↑↓ / Enter in Memory",
-    "Select a saved search or like and replay its settings",
-  ],
-  ["o / p / d in Memory", "Edit request, play a favorite or remove its rating"],
-  ["y in Memory", "Play the available tracks in the smart queue"],
-  [
-    "g / i / b in Library",
-    "Change category, import music or build its vector index",
-  ],
-  ["y in Library", "Create a smart queue and display it in Memory"],
-  ["p / e on a track", "Play audio or a catalog link / load credits and links"],
-  ["PgUp / PgDn", "Move by a page"],
-  ["r in Settings", "Reload the catalog"],
-  ["c in Settings", "Connect a JSON catalog"],
-  ["a in Library or Settings", "Add a track"],
-  ["d in Settings", "Use the default catalog"],
-  [
-    "↑↓ / l / t / e in Providers",
-    "Select, toggle, test or configure a provider",
-  ],
-  ["i in Local tracks", "Import a music folder"],
-  ["Tab / Shift+Tab in forms", "Switch fields"],
-  ["Enter in forms", "Save"],
-  ["Esc", "Close the current view or cancel a search"],
-  ["?", "Show shortcuts"],
-  ["q / Ctrl+C", "Quit"],
+export const shortcutGroups: ShortcutGroup[] = [
+  {
+    title: "Menu & tabs",
+    items: [
+      ["[", "Toggle navigation"],
+      ["↑↓ / ←→ / Enter", "Select, switch group or open a section"],
+      ["1–6", "Open a tab"],
+      ["Tab / Shift+Tab", "Switch tabs"],
+      ["← / →", "Switch tabs outside text fields"],
+    ],
+  },
+  {
+    title: "Lists",
+    items: [
+      ["/", "Focus search"],
+      ["Enter", "Search or open track details"],
+      ["↑↓ / j / k", "Select a track"],
+      ["PgUp / PgDn", "Move by a page"],
+      ["p / e", "On a track: play, link or credits"],
+    ],
+  },
+  {
+    title: "Discovery",
+    items: [
+      ["o", "Reference, fragment, description, filters"],
+      ["x / r", "Cancel a search or reset results"],
+      ["l / d / n", "Like, dislike or mark as known"],
+    ],
+  },
+  {
+    title: "Library",
+    items: [
+      ["s / f", "Similar recordings or a fragment"],
+      ["g / i / b", "Category, import music, build index"],
+      ["y", "Smart queue, shown in Memory"],
+      ["a", "Add a track"],
+      ["i", "Import a music folder (Local tracks)"],
+    ],
+  },
+  {
+    title: "Memory",
+    items: [
+      ["↑↓ / Enter", "Select a saved search, replay its settings"],
+      ["o / p / d", "Edit, play a favorite, remove rating"],
+      ["y", "Play tracks in the smart queue"],
+    ],
+  },
+  {
+    title: "Providers",
+    items: [["↑↓ / l / t / e", "Select, toggle, test or configure"]],
+  },
+  {
+    title: "Settings",
+    items: [
+      ["r", "Reload the catalog"],
+      ["c", "Connect a JSON catalog"],
+      ["d", "Use the default catalog"],
+      ["a", "Add a track"],
+    ],
+  },
+  {
+    title: "General",
+    items: [
+      ["Tab / Shift+Tab", "Switch fields in forms"],
+      ["← / →", "Cycle a select field"],
+      ["Enter", "Save in forms"],
+      ["Esc", "Close a view or cancel a search"],
+      ["?", "Show this help"],
+      ["q / Ctrl+C", "Quit"],
+    ],
+  },
 ]
 
 export const catalogSourceLabels = {

@@ -1,7 +1,6 @@
 import { createMemo, createSignal } from "solid-js"
 import type { Accessor } from "solid-js"
 import { audioRuntime } from "../audio-setup"
-import { modelChoices, searchDepths } from "../constants/discovery"
 import { errorMessage } from "../format"
 import type { MusicCore } from "../types/core"
 import type {
@@ -20,9 +19,7 @@ export function createDiscoverySetup(
   const settings = () => core().discovery.settings
   const runtime = createMemo(() => audioRuntime(settings()))
   const activeModel = () => settings().model
-  const usesModel = () => activeModel() !== "metadata"
-  const modelLabel = () =>
-    modelChoices.find(({ id }) => id === activeModel())?.label
+  const depth = () => settings().depth
   const canConfigure = () => !saving() && !blocked()
 
   async function save(
@@ -53,11 +50,6 @@ export function createDiscoverySetup(
       void configure({ model })
   }
 
-  const cycleDepth = () => {
-    const index = searchDepths.indexOf(settings().depth)
-    void configure({ depth: searchDepths[(index + 1) % searchDepths.length] })
-  }
-
   return {
     togglePreference: (key: DiscoveryToggle) =>
       configure({ [key]: !settings()[key] }),
@@ -66,13 +58,10 @@ export function createDiscoverySetup(
     configure,
     save,
     selectModel,
-    cycleDepth,
+    depth,
     activeModel,
-    usesModel,
-    modelLabel,
     error: () => error() ?? core().discovery.error,
     canConfigure,
-    depthLabel: () => `Depth · ${settings().depth}`,
     runtime,
   }
 }

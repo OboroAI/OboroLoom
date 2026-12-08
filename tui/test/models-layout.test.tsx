@@ -13,6 +13,9 @@ import { waitForUpdate, withCleanConfig } from "../test-support/app"
 test.each(["en", "ru"] as const)(
   "Model cards share the provider grid at one through four columns in %s",
   async (language) => {
+    const footerActions =
+      language === "ru" ? /Глубина.*(?:Аудио|Окружение)/ : /Depth.*Audio/
+
     await withCleanConfig(async (directory) => {
       const core = await navigationCore(directory, language)
       await using ui = await testRender(() => <App core={core} />, {
@@ -63,6 +66,7 @@ test.each(["en", "ru"] as const)(
         expect(ui.captureCharFrame()).toContain(
           language === "ru" ? "Выбран" : "Selected",
         )
+        expect(lines.slice(-2).join("\n")).toMatch(footerActions)
       }
     })
   },
@@ -77,7 +81,7 @@ test("Model shortcuts and card clicks do not change mode; only Use Mode selects 
       useMouse: true,
     })
     ui.mockInput.pressKey("4")
-    await waitForUpdate(ui, "Catalog metadata")
+    await waitForUpdate(ui, "▸ Models & Modes")
     for (const key of [
       "m",
       "c",
@@ -94,26 +98,32 @@ test("Model shortcuts and card clicks do not change mode; only Use Mode selects 
     ])
       ui.mockInput.pressKey(key)
     await ui.flush()
-    expect(ui.captureCharFrame()).toContain("Mode · Catalog metadata")
-    expect(ui.captureCharFrame()).toContain("Depth · balanced")
-    expect(ui.captureCharFrame()).not.toContain("Save runtime")
+    const lines = ui.captureCharFrame().trimEnd().split("\n")
+    expect(lines.at(-1)).toMatch(
+      /Mode: Catalog metadata  ·  Depth: Balance  ·  Audio runtime/,
+    )
+    expect(lines.slice(0, -1).join("\n")).not.toMatch(
+      /Mode: |Depth: |Save runtime/,
+    )
+    const firstCard = ui.renderer.root.findDescendantById("model-metadata")!
+    expect(lines.slice(0, firstCard.y).join("\n")).not.toContain(
+      "Audio runtime",
+    )
     await clickText(ui, "CLAP")
-    expect(ui.captureCharFrame()).toContain("Mode · Catalog metadata")
+    expect(ui.captureCharFrame()).toContain("Mode: Catalog metadata")
     await clickText(ui, "Use Mode")
-    await waitForUpdate(ui, "Mode · CLAP")
+    await waitForUpdate(ui, "Mode: CLAP")
 
     ui.resize(194, 100)
-    await waitForUpdate(ui, "Engine · PyTorch")
-    expect(ui.captureCharFrame()).toContain(
-      "Decodes audio and prepares fragments",
+    await ui.flush()
+    const footer = ui.captureCharFrame().trimEnd().split("\n")
+    await ui.mockMouse.click(
+      footer.at(-1)!.indexOf("Audio runtime"),
+      footer.length - 1,
     )
-    expect(ui.captureCharFrame()).toContain(
-      "Reads audio duration, streams and file metadata",
-    )
-    await clickText(ui, "Audio runtime")
     await waitForUpdate(ui, "Save runtime")
     ui.mockInput.pressEscape()
-    await waitForUpdate(ui, "Engine · PyTorch")
+    await waitForUpdate(ui, /^(?![\s\S]*Save runtime)/)
   })
 })
 
@@ -161,11 +171,11 @@ test("Model checks stay in the button, can be cancelled, and update the availabi
       await waitForProviderIndicator(ui, "CLAP", colors.error)
       await clickText(ui, "Check model")
       await waitForUpdate(ui, "Checking model…")
-      verified.resolve("Model loaded · FFmpeg and ffprobe available")
+      verified.resolve("Model loaded · FFmpeg and FFprobe available")
       await waitForProviderIndicator(ui, "CLAP", colors.success)
       expect(ui.captureCharFrame()).not.toContain("Model loaded")
       expect(ui.captureCharFrame()).not.toContain("Stale success")
-      expect(ui.captureCharFrame()).toContain("Mode · Catalog metadata")
+      expect(ui.captureCharFrame()).toContain("Mode: Catalog metadata")
 
       const card = ui.renderer.root.findDescendantById("model-clap")!
       const lines = ui.captureCharFrame().split("\n")

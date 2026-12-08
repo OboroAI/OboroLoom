@@ -54,7 +54,7 @@ export async function verifyLocalAnalyzer(
   try {
     const health = await analyzer.health({ signal })
     if (health.decoderAvailable !== true)
-      throw new Error("FFmpeg or ffprobe lacks fd: decoding support.")
+      throw new Error("FFmpeg or FFprobe lacks fd: decoding support.")
 
     const { modelCheckAudio } = await import("./model-check")
     const audio = modelCheckAudio()
@@ -69,7 +69,7 @@ export async function verifyLocalAnalyzer(
         { signal },
       )
 
-    return "Model loaded · FFmpeg and ffprobe available"
+    return "Model loaded · FFmpeg and FFprobe available"
   } finally {
     await analyzer.close()
   }

@@ -120,8 +120,35 @@ test("Provider field edges keep the cursor visible and accept typing", async () 
 
     const lines = ui.captureCharFrame().split("\n")
     const row = lines.findIndex(line => line.includes("Paste the app Client ID"))
-    const column = lines[row].indexOf("Paste the app Client ID")
+    const fieldText = "Paste the app Client ID"
+    const column = [...lines[row].split(fieldText)[0]].length
     const secretRow = lines.findIndex(line => line.includes("Paste the app Client Secret"))
+
+    const spans = ui.captureSpans().lines
+    const modalBorder = spans.flatMap(line => line.spans).find(span =>
+      span.text.includes("▁") && rgbToHex(span.fg).toLowerCase() === colors.border.toLowerCase(),
+    )
+    const accentTop = (index: number) =>
+      spans[index].spans.find(
+        span =>
+          span.text.includes("▁") &&
+          rgbToHex(span.fg).toLowerCase() === colors.accent.toLowerCase(),
+      )
+    const fieldBorder = accentTop(row - 1) ?? accentTop(row - 2)
+    expect(modalBorder).toBeDefined()
+    expect(rgbToHex(modalBorder!.bg).toLowerCase()).not.toBe(colors.background.toLowerCase())
+    expect(fieldBorder).toBeDefined()
+    expect(rgbToHex(fieldBorder!.bg).toLowerCase()).toBe(colors.background.toLowerCase())
+    const fieldRow = [...lines[row]]
+    expect(fieldRow[column - 2]).toBe("🮈")
+    const rightEdge = fieldRow.indexOf("▍", column)
+    expect(rightEdge).toBeGreaterThan(column + fieldText.length)
+    const bottomRow = [row + 1, row + 2].find(index =>
+      [...lines[index]].slice(column - 1, rightEdge).join("").match(/^▔+$/),
+    )
+    expect(bottomRow).toBeDefined()
+    const fieldContent = spans[row].spans.find(span => span.text.includes(fieldText))!
+    expect(rgbToHex(fieldContent.bg).toLowerCase()).toBe(colors.fieldFocus.toLowerCase())
 
     for (const targetRow of [row - 1, row + 1, row]) {
       await ui.mockMouse.click(column - 1, targetRow)

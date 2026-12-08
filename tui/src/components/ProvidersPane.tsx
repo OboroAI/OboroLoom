@@ -32,7 +32,7 @@ export function ProvidersPane({ state }: StateProps) {
       <scrollbox
         ref={providers.setScroll}
         focusable
-        focused={!state.providerModalOpen() && !state.navigation.menuOpen()}
+        focused={!state.modalOpen() && !state.navigation.menuOpen()}
         flexGrow={1}
         minHeight={0}
       >

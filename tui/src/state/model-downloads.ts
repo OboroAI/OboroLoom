@@ -41,14 +41,14 @@ export function createModelDownloads({
   const roomy = () =>
     size().width >= layout.providerRoomyWidth &&
     size().height >= layout.providerStackedFormHeight
-  const framed = () =>
+  const padded = () =>
     size().width >= layout.providerRoomyWidth &&
-    size().height >= layout.providerDialogFrameHeight
+    size().height >= layout.providerDialogPaddingHeight
   const contentWidth = () =>
     Math.max(
       1,
       Math.min(size().width - 2, downloadsLayout.width) -
-        (roomy() ? 6 : framed() ? 4 : 0) -
+        (roomy() ? 6 : padded() ? 4 : 0) -
         2,
     )
 
@@ -190,7 +190,7 @@ export function createModelDownloads({
         Math.min(
           tasks().length * 6,
           size().height -
-            (roomy() ? 12 : framed() ? 8 : 5) -
+            (roomy() ? 12 : padded() ? 8 : 5) -
             (footerRows() - 1),
         ),
       ),
