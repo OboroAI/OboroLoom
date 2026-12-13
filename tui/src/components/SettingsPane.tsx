@@ -22,14 +22,14 @@ export function SettingsPane({ state }: StateProps) {
       <Show when={!state.reloading()}>
         <box flexDirection="row" height={1}>
           <Button
-            label={state.t("c Connect catalog")}
+            label={state.t("Connect catalog")}
             action={state.openConnectCatalog}
           />
         </box>
       </Show>
       <Show when={state.canAddTrack()}>
         <box flexDirection="row" height={1}>
-          <Button label={state.t("a Add track")} action={state.openAddTrack} />
+          <Button label={state.t("Add track")} action={state.openAddTrack} />
         </box>
       </Show>
       <box flexDirection="row" flexWrap="wrap">
@@ -66,10 +66,7 @@ export function SettingsPane({ state }: StateProps) {
       </Show>
       <Show when={state.showDefaultCatalogAction()}>
         <box flexDirection="row" height={1}>
-          <Button
-            label={state.t("d Use default")}
-            action={state.resetCatalog}
-          />
+          <Button label={state.t("Use default")} action={state.resetCatalog} />
         </box>
       </Show>
       <text fg={colors.text} wrapMode="char">

@@ -3,58 +3,51 @@ import type { StateProps } from "../types/tui"
 import { Button } from "./controls"
 
 export function SearchResultActions({ state }: StateProps) {
-  const { t, layout, actions } = state
+  const { t, actions } = state
+  const size = state.layout.search
 
   return (
     <>
-      <Show when={state.showDiscoveryActions()}>
-        <box height={1} flexShrink={0} flexDirection="row" columnGap={1}>
-          <Show
-            when={state.search.pending.Discovery}
-            fallback={
-              <Show when={state.canResetDiscovery()}>
-                <Button
-                  label={t(layout.discoveryActionLabel("r Reset"))}
-                  action={() => actions.shortcut("r")}
-                />
-              </Show>
-            }
-          >
-            <Button
-              label={t(layout.discoveryActionLabel("x Cancel"))}
-              action={() => state.search.cancel("Discovery")}
-            />
-          </Show>
-          <Show when={state.canLikeTrack()}>
-            <Button
-              label={t(layout.discoveryActionLabel("l Like"))}
-              action={() => actions.rate("like")}
-            />
-          </Show>
-        </box>
+      <Show when={state.canSearchByTrack()}>
+        <Button
+          label={t("Similar")}
+          paddingX={size.actionPadding()}
+          action={() => actions.similar()}
+          fill={size.sidebar()}
+          hoverable
+        />
+        <Button
+          label={t("Fragment")}
+          paddingX={size.actionPadding()}
+          action={() => actions.similar(true)}
+          fill={size.sidebar()}
+          hoverable
+        />
       </Show>
-
-      <Show when={state.showLibraryActions()}>
-        <box height={1} flexShrink={0} flexDirection="row">
+      <Show when={state.canLikeTrack()}>
+        <Button
+          label={t("Like")}
+          paddingX={size.sidebar() ? 0 : 1}
+          action={() => actions.rate("like")}
+          fill={size.sidebar()}
+          hoverable
+        />
+        <Show when={size.sidebar()}>
           <Button
-            label={t(layout.libraryActionLabel("a Add track"))}
-            action={state.openAddTrack}
+            label={t("Dislike")}
+            action={() => actions.rate("dislike")}
+            paddingX={0}
+            fill
+            hoverable
           />
           <Button
-            label={`g ${t(state.search.kind())}`}
-            action={actions.changeKind}
+            label={t("Known")}
+            action={() => actions.rate("known")}
+            paddingX={0}
+            fill
+            hoverable
           />
-          <Show when={state.canSearchByTrack()}>
-            <Button
-              label={t(layout.libraryActionLabel("s Similar"))}
-              action={() => actions.similar()}
-            />
-            <Button
-              label={t(layout.libraryActionLabel("f Fragment"))}
-              action={() => actions.similar(true)}
-            />
-          </Show>
-        </box>
+        </Show>
       </Show>
     </>
   )

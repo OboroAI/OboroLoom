@@ -1,7 +1,8 @@
 import { createSignal, onCleanup, onMount } from "solid-js"
 import { createStore } from "solid-js/store"
+import { ratingMessages } from "../constants/search"
 import { searchTabs } from "../constants/tui"
-import { countLabel, errorMessage, matchCount, singleLine } from "../format"
+import { errorMessage, singleLine } from "../format"
 import { describeRequest } from "../search-input"
 import type { Accessor } from "solid-js"
 import type { MusicCore } from "../types/core"
@@ -12,12 +13,7 @@ import type {
   Rating,
   SearchRequest,
 } from "../types/search"
-import type {
-  DiscoveryRun,
-  SearchStatus,
-  SearchTab,
-  SearchView,
-} from "../types/tui"
+import type { DiscoveryRun, SearchTab, SearchView } from "../types/tui"
 
 const emptyResults = () => ({ submitted: "", results: undefined, notice: "" })
 const newView = (): SearchView => ({ query: "", ...emptyResults() })
@@ -85,6 +81,7 @@ export function createSearchState(core: Accessor<MusicCore>) {
 
   function clearResults() {
     for (const page of searchTabs) setViews(page, emptyResults())
+    setKind("track")
     setLastDiscovery(undefined)
     setProgress("")
   }
@@ -172,7 +169,7 @@ export function createSearchState(core: Accessor<MusicCore>) {
         await core().history.removeRating({ searchId, trackId })
       else await core().history.rate({ searchId, trackId, rating })
       await refreshMemory()
-      setViews("Discovery", "notice", `Saved · ${rating}`)
+      setViews("Discovery", "notice", ratingMessages[rating])
     } catch (cause) {
       setMemoryNotice(errorMessage(cause))
       setViews("Discovery", "notice", errorMessage(cause))
@@ -198,34 +195,4 @@ export function createSearchState(core: Accessor<MusicCore>) {
     setQuery: (page: SearchTab, value: string) =>
       setViews(page, "query", value),
   }
-}
-
-export function searchTableLabel(
-  core: MusicCore,
-  page: SearchTab,
-  view: SearchView,
-  options: SearchStatus,
-) {
-  if (options.reloading)
-    return page === "Library" ? "Refreshing library…" : "Reloading catalog…"
-  if (options.pending) return options.progress ?? "Searching Music Core…"
-  if (view.notice) return view.notice
-  if (view.results?.length === 0) return "No matches. Try another query."
-  if (view.submitted)
-    return `${matchCount(options.count)} · ${singleLine(view.submitted)}`
-  if (page === "Library")
-    return options.count ? countLabel(options.count, "track") : "No tracks yet."
-  return discoveryPrompt(core)
-}
-
-function discoveryPrompt(core: MusicCore) {
-  const trackCount = core.library.length
-  if (core.discovery.settings.listenBrainz && !trackCount)
-    return 'Try "ambient" or "jazz" with ListenBrainz.'
-  if (core.error) return core.error
-  if (core.hasExternalDiscovery)
-    return "Search by title, artist, album or genre."
-  if (core.catalog === "missing") return "No catalog yet."
-  if (!trackCount) return "No tracks yet."
-  return "Search by title, artist, album or genre."
 }

@@ -32,6 +32,7 @@ export function createFooterState(options: FooterOptions) {
     rowWidth(buttonWidth(t("Mode")), t("Depth"), t("Audio"))
 
   const stacked = () => width() < compactLeftWidth() + rightWidth()
+  const tight = () => width() < compactLeftWidth()
   const settingsWidth = () => buttonWidth(settingsLabel())
   // Showing Settings adds the button and the extra separator before Help.
   const showSettings = () =>
@@ -70,6 +71,8 @@ export function createFooterState(options: FooterOptions) {
     quitLabel,
     showSettings,
     stacked,
+    tight,
+    controlPadding: () => (tight() ? 0 : 1),
     modeLabel,
     depthLabel,
     runtimeLabel,

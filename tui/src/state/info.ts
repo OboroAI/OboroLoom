@@ -1,28 +1,16 @@
 import { createMemo } from "solid-js"
 import { modelChoices } from "../constants/discovery"
 import { catalogSourceLabels } from "../constants/tui"
-import { countLabel, matchCount, singleLine } from "../format"
+import { countLabel, singleLine } from "../format"
 import type { Accessor } from "solid-js"
 import type { MusicCore } from "../types/core"
-import { describeRequest } from "../search-input"
-import type { HistoryEntry } from "../types/search"
 import type { DiscoveryRun } from "../types/tui"
 
 export function createInfoState(
   core: Accessor<MusicCore>,
   reloading: Accessor<boolean>,
-  history: Accessor<HistoryEntry[]>,
   lastDiscovery: Accessor<DiscoveryRun | undefined>,
 ) {
-  const historyRows = createMemo(() =>
-    history().map((entry) => ({
-      id: entry.id,
-      request: entry.request,
-      query: singleLine(describeRequest(entry.request)),
-      count: matchCount(entry.results.length),
-    })),
-  )
-
   const lastRun = createMemo(() => {
     const run = lastDiscovery()
     if (!run) return undefined
@@ -63,7 +51,6 @@ export function createInfoState(
   }
 
   return {
-    historyRows,
     lastRun,
     providersUsed,
     catalogStatus,

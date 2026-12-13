@@ -70,9 +70,11 @@ test("manual collapse survives resize, temporary menus close, and content respon
     })
     ui.mockInput.pressKey("2")
     await waitForUpdate(ui, "Evening Signal")
-    expect(ui.captureCharFrame()).not.toContain("Track details")
+    const details = () => ui.renderer.root.findDescendantById("track-details")
+    expect(details()).toBeUndefined()
     ui.mockInput.pressKey("[")
-    await waitForUpdate(ui, "Track details")
+    await waitForUpdate(ui, "Credits")
+    expect(details()).toBeDefined()
     expect(ui.captureCharFrame().split("\n")[0]).toContain("»")
     expect(ui.captureCharFrame()).not.toContain("Oboro Loom")
     expect(ui.captureCharFrame().trimEnd().split("\n").at(-1)).toContain(
@@ -154,6 +156,27 @@ test("menu keys are isolated from the content and typing a bracket does not open
   })
 })
 
+function expectFooterLayout(
+  lines: string[],
+  width: number,
+  height: number,
+  language: string,
+) {
+  const footerRow = lines.findIndex((line) => line.includes("○"))
+  expect(footerRow).toBeGreaterThanOrEqual(height - 2)
+  if (footerRow === height - 2) {
+    expect(lines[footerRow]).toMatch(
+      language === "ru" ? /○ +Режим.*Глубина.*Аудио/ : /○ +Mode.*Depth.*Audio/,
+    )
+  }
+
+  if (height >= 12) {
+    expect(lines[footerRow - 1]).toBe("▁".repeat(width))
+  } else {
+    expect(lines).not.toContain("▁".repeat(width))
+  }
+}
+
 test.each(["en", "ru"] as const)(
   "shell and compact menu fit the supported terminal sizes in %s",
   async (language) => {
@@ -206,6 +229,7 @@ test.each(["en", "ru"] as const)(
         expect(lines.at(-1)).toContain(labels.help)
         expect(lines.at(-1)).toContain(labels.quit)
         expect(lines.at(-1)).not.toMatch(/\[|\?|↑↓|Tab|Esc|│/)
+        expectFooterLayout(lines, width, height, language)
         if (width >= 40) expect(lines.at(-1)).toContain(labels.settings)
 
         if (width >= 112 && height >= 14) {

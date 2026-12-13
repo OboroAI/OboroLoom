@@ -50,10 +50,8 @@ test("ListenBrainz starts enabled and can be verified, searched and disabled bef
       await ui.waitFor(() => listenBrainzCalls() === 4)
       await waitForProviderIndicator(ui, "ListenBrainz", colors.success)
       ui.mockInput.pressKey("1")
-      await ui.waitForFrame((frame) => frame.includes('Try "ambient" or "jazz"'))
-      ui.mockInput.pressKey("/")
-      await ui.mockInput.typeText("ambient")
-      ui.mockInput.pressEnter()
+      await ui.waitForFrame((frame) => frame.includes("ListenBrainz") && /Genre +ambient +jazz/.test(frame))
+      await clickText(ui, "ambient")
       await waitForUpdate(ui, "Distant Signal")
 
       ui.mockInput.pressKey("2")

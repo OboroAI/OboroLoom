@@ -1,5 +1,5 @@
 import { createSignal, onCleanup } from "solid-js"
-import { errorMessage, singleLine } from "../format"
+import { errorMessage, playbackLabel, singleLine } from "../format"
 import type { QueueEntry } from "../types/integrations"
 import type { LibraryActionsOptions } from "../types/library-actions"
 import { createDiscoveryActions } from "./discovery-actions"
@@ -56,10 +56,12 @@ export function createLibraryActions(options: LibraryActionsOptions) {
   }
 
   function play(track = selected()) {
-    if (track)
-      void run(`Playing · ${singleLine(track.title)} · Esc to stop`, (signal) =>
-        core().play(track, signal),
-      )
+    if (!track) return
+    const label =
+      playbackLabel(track) === "Open link"
+        ? "Opening link…"
+        : `Playing · ${singleLine(track.title)}`
+    void run(label, (signal) => core().play(track, signal))
   }
 
   function smartQueue() {

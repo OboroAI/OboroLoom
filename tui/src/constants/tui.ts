@@ -34,22 +34,40 @@ export const tabs = [
 export const historyLimit = 10
 export const scrollStep = 3
 
+export const memoryCards = [
+  {
+    id: "searches",
+    title: "Saved searches",
+    shortTitle: "Searches",
+    empty: "Run a search in Discovery.",
+  },
+  {
+    id: "likes",
+    title: "Liked tracks",
+    shortTitle: "Likes",
+    empty: "Select Like on a search result.",
+  },
+] as const
+
 export const layout = {
   minWidth: 22,
   minHeight: 8,
 
   trackDetailsWidth: 92,
   trackDetailsHeight: 13,
-  trackSidebarWidth: 29,
+  trackSidebarMinWidth: 34,
+  trackSidebarMaxWidth: 50,
   trackArtistWidth: 32,
   trackDurationWidth: 53,
 
-  searchBarWidth: 94,
-  searchLabelWidth: 40,
-  searchOptionsWidth: 36,
-  discoveryActionsWidth: 30,
-  libraryActionsWidth: 50,
+  searchCardWidth: 38,
+  searchCardHeight: 14,
+  searchRoomyHeight: 24,
+  searchHeaderWidth: 66,
+  searchCompactWidth: 30,
+  libraryActionsWidth: 42,
   reloadLabelWidth: 34,
+  memoryLabelWidth: 25,
   providerMinCardWidth: 50,
   providerGridGap: 2,
   providerDescriptionGap: 1,
@@ -64,8 +82,6 @@ export const layout = {
   providerSetupHintRows: 3,
   shortcutKeyWidth: 17,
 
-  searchMarginHeight: 13,
-  searchResultsMarginHeight: 18,
   infoPaddingHeight: 11,
 }
 

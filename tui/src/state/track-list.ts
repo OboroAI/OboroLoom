@@ -1,6 +1,5 @@
 import { createEffect, createMemo, createSignal } from "solid-js"
 import { scrollStep } from "../constants/tui"
-import { trackDisplay } from "../format"
 import type { BoxRenderable, MouseEvent } from "@opentui/core"
 import type { Accessor } from "solid-js"
 import type { Track } from "../types/core"
@@ -12,10 +11,6 @@ export function createTrackList(rows: Accessor<Track[]>) {
 
   const visibleRows = createMemo(() => rows().slice(top(), top() + pageSize()))
   const chosen = createMemo<Track | undefined>(() => rows()[selected()])
-  const details = createMemo(() => {
-    const track = chosen()
-    return track && trackDisplay(track)
-  })
 
   let list: BoxRenderable | undefined
 
@@ -54,7 +49,7 @@ export function createTrackList(rows: Accessor<Track[]>) {
   return {
     visibleRows,
     chosen,
-    details,
+    count: () => rows().length,
     pageSize,
     reset,
     move,

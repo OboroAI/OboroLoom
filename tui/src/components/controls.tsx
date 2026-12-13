@@ -34,6 +34,8 @@ export function Button(props: ButtonProps) {
       width={props.width}
       paddingX={props.paddingX ?? 1}
       paddingY={props.paddingY}
+      flexGrow={props.fill ? 1 : 0}
+      alignItems={props.fill ? "center" : "stretch"}
       flexShrink={0}
       overflow={props.appearance === "shell" ? "visible" : "hidden"}
       onMouseOver={state.enter}

@@ -30,13 +30,6 @@ export interface SearchView {
   notice: string
 }
 
-export interface SearchStatus {
-  progress?: string
-  pending: boolean
-  reloading: boolean
-  count: number
-}
-
 export interface DiscoveryRun {
   request: SearchRequest
   searchId?: string
@@ -57,6 +50,7 @@ export interface LineProps {
 
 export interface ButtonProps {
   appearance?: "control" | "shell"
+  fill?: boolean
   label: string
   description?: string
   paddingX?: number
@@ -70,18 +64,31 @@ export interface ButtonProps {
   width?: number
 }
 
-export interface SettingsCardProps {
+export interface CardFrameProps {
   id: string
   title: string
+  wrapTitle?: boolean
+  tools?: JSX.Element
+  maxHeight?: number | "100%"
+  width?: number
+  roomy: boolean
+  selected?: boolean
+  statusLabel?: string
+  statusColor?: string
+  healthColor?: string
+  select?: () => void
+  children: JSX.Element
+}
+
+export interface SettingsCardProps
+  extends Pick<CardFrameProps, "id" | "title" | "healthColor" | "select"> {
   description: string
   selected: boolean
   statusLabel: string
   statusColor: string
-  healthColor?: string
   saveError?: string
   actions: ButtonProps[]
   trailingAction?: ButtonProps
-  select?: () => void
 }
 
 export type SettingsCardViewProps = SettingsCardProps & {
@@ -122,21 +129,25 @@ export type TuiState = ReturnType<typeof createTuiState>
 export type AppProps = { core: MusicCore }
 export type StateProps = { state: TuiState }
 export type InfoPaneProps = StateProps & { tab: InfoTab }
-export type TrackDetailsProps = { track: TrackDisplay }
+export type TrackDetailsProps = StateProps & {
+  track: TrackDisplay
+  width?: number
+}
 
 export interface TrackDisplay {
   title: string
   artist: string
-  album?: string
-  genre?: string
-  duration?: string
+  playLabel?: string
+  fields: { label: string; value: string }[]
+  badge?: string
 }
 
 export interface TrackRowProps {
   track: Track
   active: boolean
   showArtist: boolean
-  showDuration: boolean
+  showTime: boolean
+  showCount: boolean
   select: () => void
 }
 

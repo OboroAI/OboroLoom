@@ -29,7 +29,7 @@ export function App(props: AppProps) {
     >
       <Show
         when={state.layout.fits()}
-        fallback={<text fg={colors.muted}>Resize · q quit</text>}
+        fallback={<text fg={colors.muted}>{state.t("Resize window")}</text>}
       >
         <box
           width="100%"

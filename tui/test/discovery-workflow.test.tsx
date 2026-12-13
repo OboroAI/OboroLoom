@@ -54,7 +54,7 @@ test("starting a new search cancels the prior request and ignores a stale comple
       return old.promise
     }
     await using ui = await testRender(() => <App core={core} />, {width:90,height:18})
-    await ui.waitForFrame(frame => frame.includes("Search by title"))
+    await ui.waitForFrame(frame => frame.includes("Search tracks"))
     ui.mockInput.pressKey("/")
     await ui.mockInput.typeText("first")
     ui.mockInput.pressEnter()
@@ -68,7 +68,7 @@ test("starting a new search cancels the prior request and ignores a stale comple
     await ui.flush()
     expect(ui.captureCharFrame()).toContain("Relay")
     ui.mockInput.pressKey("r")
-    await ui.waitForFrame(frame => frame.includes("Search by title") && !frame.includes("Relay"))
+    await ui.waitForFrame(frame => frame.includes("Recent searches") && !frame.includes("Relay"))
   })
 })
 
@@ -91,7 +91,7 @@ test.skipIf(process.platform === "win32")("Library fragment form submits the sel
     try {
       await using ui = await testRender(() => <App core={core} />, { width: 100, height: 20 })
       ui.mockInput.pressKey("2")
-      await ui.waitForFrame(frame => frame.includes("Tide") && frame.includes("f Fragment"))
+      await ui.waitForFrame(frame => frame.includes("Tide") && frame.includes("Fragment"))
       ui.mockInput.pressKey("f")
       await ui.waitForFrame(frame => frame.includes("0:12") && frame.includes("Discovery options"))
       ui.mockInput.pressTab()
@@ -139,7 +139,7 @@ test("language stays in Settings and applies to Discovery and the demo library",
     await click(await ui.waitForFrame(frame => frame.includes("Демо-медиатека")), "Демо-медиатека")
     await waitForUpdate(ui, "Записей: 3")
     ui.mockInput.pressKey("2")
-    await ui.waitForFrame(frame => frame.includes("Медиатека") && frame.includes("f Фрагмент"))
+    await ui.waitForFrame(frame => frame.includes("Медиатека") && frame.includes("Фрагмент"))
     ui.mockInput.pressKey("f")
     await ui.waitForFrame(frame => frame.includes("Параметры поиска") && frame.includes("Секунды или ММ:СС"))
     const persisted = await loadMusicCore()

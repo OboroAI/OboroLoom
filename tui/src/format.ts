@@ -1,4 +1,5 @@
 import type { Track } from "./types/core"
+import type { LibraryKind } from "./types/search"
 import type { TrackDisplay } from "./types/tui"
 import { byteUnits } from "./constants/format"
 
@@ -45,15 +46,32 @@ export function matchCount(count: number) {
   return countLabel(count, "match", "matches")
 }
 
-export function trackDisplay(track: Track): TrackDisplay {
+export function playbackLabel(track: Track) {
+  if (track.canPreview ?? track.hasAudio) return "Play"
+  if (track.url) return "Open link"
+}
+
+export function trackDisplay(
+  track: Track,
+  kind: LibraryKind,
+  t: (label: string) => string,
+): TrackDisplay {
+  const fields: TrackDisplay["fields"] = []
+  if (kind === "track" && track.album)
+    fields.push({ label: t("Album"), value: singleLine(track.album) })
+  if (track.genre)
+    fields.push({ label: t("Genre"), value: singleLine(track.genre) })
+
   return {
     title: singleLine(track.title),
-    artist: singleLine(track.artist),
-    album: track.album ? `Album  ${singleLine(track.album)}` : undefined,
-    genre: track.genre ? `Genre  ${singleLine(track.genre)}` : undefined,
-    duration:
-      track.duration === undefined
-        ? undefined
-        : `Time   ${duration(track.duration)}`,
+    artist: kind === "artist" ? "" : singleLine(track.artist),
+    playLabel: playbackLabel(track),
+    fields,
+    badge:
+      track.count !== undefined
+        ? t(countLabel(track.count, "track"))
+        : track.duration !== undefined
+          ? duration(track.duration)
+          : undefined,
   }
 }

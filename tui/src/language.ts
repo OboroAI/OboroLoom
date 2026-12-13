@@ -4,6 +4,8 @@ export function translate(text: string, language?: string): string {
   if (language !== "ru") return text
   const direct = russian[text] ?? onboardingRussian[text]
   if (direct) return direct
+  if (text.startsWith("Playing · "))
+    return `Сейчас играет · ${text.slice("Playing · ".length)}`
   const diagnostic = /^([^:]+): (.+)$/.exec(text)
   if (diagnostic && onboardingRussian[diagnostic[2]]) {
     return `${diagnostic[1]}: ${onboardingRussian[diagnostic[2]]}`
@@ -13,7 +15,7 @@ export function translate(text: string, language?: string): string {
     return `${onboardingRussian["Required field"]} · ${onboardingRussian[field] ?? field}`
   }
 
-  const count = /^(\d+) (tracks?|matches?|candidates?)(.*)$/.exec(text)
+  const count = /^(\d+) (tracks?|match(?:es)?|candidates?)(.*)$/.exec(text)
   if (count) {
     const label = count[2].startsWith("track")
       ? "Записей"

@@ -26,9 +26,9 @@ test("keyboard search uses Music Core and keeps typed shortcuts in the input", a
   await withCatalog([firstTrack, secondTrack], async (path) => {
     const core = await loadMusicCore(path)
     await using ui = await testRender(() => <App core={core} />, { width: 100, height: 20 })
-    const start = await ui.waitForFrame((frame) => frame.includes("Search by title"))
-    expect(start).not.toContain("Track details")
-    const searchColumn = start.split("\n").find(line => line.includes("Search ↵"))?.indexOf("Search ↵")
+    const start = await ui.waitForFrame((frame) => frame.includes("Search tracks"))
+    expect(ui.renderer.root.findDescendantById("track-details")).toBeUndefined()
+    const searchColumn = start.split("\n").find(line => line.includes("Search   Options"))?.indexOf("Search   Options")
     expect(searchColumn).toBeGreaterThan(0)
 
     ui.mockInput.pressKey("/")
@@ -38,8 +38,8 @@ test("keyboard search uses Music Core and keeps typed shortcuts in the input", a
     let frame = await ui.waitForFrame((frame) => frame.includes("1 match"))
     expect(frame).toContain("Glass Skylight")
     expect(frame).not.toContain("Evening Radial")
-    expect(frame).toContain("Track details")
-    expect(frame.split("\n").find(line => line.includes("Search ↵"))?.indexOf("Search ↵")).toBe(searchColumn)
+    expect(ui.renderer.root.findDescendantById("track-details")).toBeDefined()
+    expect(frame.split("\n").find(line => line.includes("Search   Options"))?.indexOf("Search   Options")).toBe(searchColumn)
 
     ui.mockInput.pressTab()
     frame = await ui.waitForFrame((frame) => frame.includes("Filter library") && frame.includes("2 tracks"))
@@ -78,13 +78,13 @@ test("switching tabs keeps the running search and shows its completed results on
     }
 
     await using ui = await testRender(() => <App core={core} />, { width: 100, height: 20 })
-    await ui.waitForFrame((frame) => frame.includes("Search by title"))
+    await ui.waitForFrame((frame) => frame.includes("Search tracks"))
     ui.mockInput.pressKey("/")
     await ui.mockInput.typeText("quarry")
     ui.mockInput.pressEnter()
 
     const signal = await started.promise
-    await ui.waitForFrame((frame) => frame.includes("Searching Music Core"))
+    await ui.waitForFrame((frame) => frame.includes("Searching…"))
 
     ui.mockInput.pressTab()
     await ui.waitForFrame((frame) => frame.includes("Filter library"))
@@ -117,7 +117,7 @@ test("mouse navigation and the track list work in narrow and resized terminal wi
     await ui.waitForFrame((frame) => frame.includes("24 tracks") && frame.includes("Archive 07"))
 
     ui.resize(36, 12)
-    const compact = await ui.waitForFrame((frame) => !frame.includes("Track details") && frame.includes("Archive 00"))
+    const compact = await ui.waitForFrame((frame) => !ui.renderer.root.findDescendantById("track-details") && frame.includes("Archive 00"))
     const row = compact.split("\n").findIndex((line) => line.includes("Archive 01"))
     expect(row).toBeGreaterThan(0)
 
@@ -168,7 +168,7 @@ test("information tabs reflect completed Discovery searches and the configured c
     await ui.waitForFrame((frame) => frame.includes(path) && frame.includes("Source · --catalog") && frame.includes("TUI ·"))
 
     ui.resize(27, 8)
-    const compact = await ui.waitForFrame((frame) => frame.includes("r Reload") && !frame.includes("TUI ·"))
+    const compact = await ui.waitForFrame((frame) => frame.includes("Reload") && !frame.includes("TUI ·"))
     expect(compact.split("\n")[0]).toMatch(/» +Settings/)
     ui.mockInput.pressKey("END")
     await ui.waitForFrame((frame) => frame.includes("Source · --catalog") && frame.includes("TUI ·"))
@@ -216,7 +216,7 @@ test("catalog reload propagates disk errors and replaces tracks and search stati
     await ui.waitForFrame((frame) => frame.includes("Catalog · 1 track"))
 
     ui.mockInput.pressKey("1")
-    const discovery = await ui.waitForFrame((frame) => frame.includes("aster") && frame.includes("Search by title"))
+    const discovery = await ui.waitForFrame((frame) => frame.includes("aster") && !frame.includes("1 match"))
     expect(discovery).not.toContain("Evening Radial")
 
     ui.mockInput.pressKey("2")

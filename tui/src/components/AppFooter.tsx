@@ -1,9 +1,11 @@
 import { Show } from "solid-js"
+import { surfaceBorder } from "../constants/surface-border"
 import { colors } from "../constants/tui"
+import type { FooterSeparatorProps } from "../types/footer"
 import type { StateProps } from "../types/tui"
 import { Button } from "./controls"
 
-function FooterSeparator() {
+function FooterSeparator(props: FooterSeparatorProps) {
   return (
     <text
       fg={colors.muted}
@@ -11,7 +13,7 @@ function FooterSeparator() {
       selectable={false}
       height={1}
     >
-      {" · "}
+      {props.tight ? " " : " · "}
     </text>
   )
 }
@@ -24,6 +26,7 @@ export function AppFooter({ state }: StateProps) {
       height={navigation.footerHeight()}
       flexShrink={0}
       border={navigation.chromeHeight() === 2 ? ["top"] : []}
+      customBorderChars={surfaceBorder.topLeft}
       borderColor={colors.border}
       flexDirection={footer.stacked() ? "column" : "row"}
     >
@@ -43,23 +46,26 @@ export function AppFooter({ state }: StateProps) {
           <Button
             appearance="shell"
             label={footer.modeLabel()}
+            paddingX={footer.controlPadding()}
             active={state.modesOpen()}
             action={state.openModes}
             disabled={state.modalOpen() || state.setupEditor.isOpen()}
           />
         </box>
-        <FooterSeparator />
+        <FooterSeparator tight={footer.tight()} />
         <Button
           appearance="shell"
           label={footer.depthLabel()}
+          paddingX={footer.controlPadding()}
           action={state.openDepth}
           active={state.depthOpen()}
           disabled={state.discoveryControlsDisabled()}
         />
-        <FooterSeparator />
+        <FooterSeparator tight={footer.tight()} />
         <Button
           appearance="shell"
           label={footer.runtimeLabel()}
+          paddingX={footer.controlPadding()}
           action={state.openRuntime}
           active={state.runtimeOpen()}
           disabled={state.discoveryControlsDisabled()}

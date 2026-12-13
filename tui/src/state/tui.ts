@@ -8,6 +8,7 @@ import { searchDepthChoices } from "../constants/discovery"
 import { tabs } from "../constants/tui"
 import { createChoicePicker } from "./choice-picker"
 import { createDiscoverySetup } from "./discovery-setup"
+import { createDiscoveryStart } from "./discovery-start"
 import { createLibraryActions } from "./library-actions"
 import { createInfoState } from "./info"
 import { createMemoryState } from "./memory"
@@ -63,21 +64,17 @@ export function createTuiState(initialCore: MusicCore) {
   const layout = useTuiLayout(navigation)
 
   const search = createSearchState(core)
-  const info = createInfoState(
-    core,
-    reloading,
-    search.history,
-    search.lastDiscovery,
-  )
+  const info = createInfoState(core, reloading, search.lastDiscovery)
 
-  const searchView = createSearchView({
+  const searchOptions = {
     core,
     tab,
     search,
     layout,
     reloading,
     t,
-  })
+  }
+  const searchView = createSearchView(searchOptions)
 
   const { searchTab, view, list, canAddTrack } = searchView
 
@@ -102,7 +99,7 @@ export function createTuiState(initialCore: MusicCore) {
     selected: list.chosen,
     resetSelection: list.reset,
   })
-  const memory = createMemoryState(search, actions)
+  const memory = createMemoryState(search, actions, t, layout.memory.compact)
   const setup = createDiscoverySetup(
     core,
     applyCore,
@@ -205,7 +202,7 @@ export function createTuiState(initialCore: MusicCore) {
     setEditing(false)
     list.select(index)
 
-    if (!layout.showDetails()) setOverlay("track")
+    if (!layout.search.sidebar()) setOverlay("track")
   }
 
   function openTrack() {
@@ -317,6 +314,12 @@ export function createTuiState(initialCore: MusicCore) {
       ),
   })
 
+  const discoveryStart = createDiscoveryStart(
+    searchOptions,
+    memory.sections.searches,
+    actions,
+  )
+
   const providerSetup = createProviderSetupView(setupEditor, layout, t)
 
   const languageLabel = () =>
@@ -362,6 +365,7 @@ export function createTuiState(initialCore: MusicCore) {
     setupShortcut: (key) =>
       (tab() === "Providers" && providers.shortcut(key)) ||
       (tab() === "Memory" && memory.shortcut(key)) ||
+      discoveryStart.shortcut(key) ||
       actions.shortcut(key),
   })
 
@@ -384,6 +388,11 @@ export function createTuiState(initialCore: MusicCore) {
     closeHelp,
     runtimeOpen,
     memory,
+    discoveryStart,
+    openSearchOptions: () =>
+      searchView.library() ? actions.changeKind() : actions.openOptions(),
+    searchSelected: () =>
+      editing() || (!list.count() && !discoveryStart.recent().length),
     actions,
     search,
     openEditor,
