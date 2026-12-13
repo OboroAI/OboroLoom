@@ -41,7 +41,7 @@ bun src/cli.ts
 | Ядро, HTTP и протокол анализатора | [API](docs/API.md), [ARCHITECTURE](docs/ARCHITECTURE.md) |
 | Разработка, проверки, версия и диагностика | [DEVELOPMENT](docs/DEVELOPMENT.md), [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) |
 
-Единый источник версии — `tui/package.json`, текущая версия `0.6.0`. Документация описывает рабочее дерево на 23 ноября 2026 года; границы проверок указаны в [оглавлении](docs/README.md). Исторические результаты сохранены в [RELEASE](docs/RELEASE.md), [AUDIT](docs/AUDIT.md) и [evaluation](evaluation/README.md).
+Текущая версия — `0.7.0`. Она задана в `tui/package.json`. Изменения и результаты проверок описаны в [заметках о выпуске](docs/RELEASE.md). Исторические измерения доступны в [AUDIT](docs/AUDIT.md) и [evaluation](evaluation/README.md).
 
 ## Происхождение кода
 
