@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { pathToFileURL } from 'node:url'
 import { cosine } from '../ranking.mjs'
 import {
   checkAnalyzer,
@@ -10,19 +11,41 @@ import {
 } from '../search/analysis.mjs'
 import { createEmbeddingCache } from '../search/embedding-cache.mjs'
 
+const SQLITE_CANTOPEN = 14
+
 function connect(directory, readOnly) {
   const path = join(directory, 'vectors-v1.sqlite')
-  if (readOnly && !existsSync(path)) return
-  if (!readOnly) mkdirSync(directory, { recursive: true, mode: 0o700 })
-  const db = new DatabaseSync(path, { readOnly })
+  if (!readOnly) {
+    mkdirSync(directory, { recursive: true, mode: 0o700 })
+    return openIndex(path, 'write')
+  }
+  if (!existsSync(path)) return
   try {
-    if (!readOnly) db.exec('PRAGMA journal_mode=WAL')
+    return openIndex(path, 'read')
+  } catch (error) {
+    if (
+      process.platform !== 'darwin' ||
+      !process.versions.bun ||
+      error.errcode !== SQLITE_CANTOPEN
+    )
+      throw error
+    // On macOS, Bun's SQLite may need to recreate WAL sidecars after the
+    // last writer exits. mode=rw requires an existing file. Keep SQL read-only.
+    return openIndex(`${pathToFileURL(path).href}?mode=rw`, 'query-only')
+  }
+}
+
+function openIndex(path, mode) {
+  const db = new DatabaseSync(path, { readOnly: mode === 'read' })
+  try {
+    if (mode === 'query-only') db.exec('PRAGMA query_only=ON')
+    if (mode === 'write') db.exec('PRAGMA journal_mode=WAL')
     const { user_version: version } = db.prepare('PRAGMA user_version').get()
     if (version !== 0 && version !== 1)
       throw new Error(
         'Unsupported vector index version. Rebuild the index in a new directory.',
       )
-    if (version === 0 && !readOnly)
+    if (version === 0 && mode === 'write')
       db.exec(`BEGIN IMMEDIATE;
       CREATE TABLE IF NOT EXISTS vectors (model TEXT, id TEXT, version TEXT, stamp TEXT, embedding BLOB, PRIMARY KEY(model,id));
       PRAGMA user_version=1; COMMIT;`)
