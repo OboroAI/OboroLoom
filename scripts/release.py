@@ -11,6 +11,8 @@ import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+README_BANNER = "assets/oboro-loom.png"
+
 
 def source_files(root: Path) -> list[Path]:
     """Collect only application sources, tests, examples, docs and build inputs."""
@@ -63,6 +65,7 @@ def source_files(root: Path) -> list[Path]:
     paths = set(
         itertools.chain.from_iterable(root.glob(pattern) for pattern in patterns)
     )
+    paths.add(root / README_BANNER)
     if any(path.is_symlink() or not path.is_file() for path in paths):
         raise ValueError("Unexpected link or directory in distribution inputs")
     return sorted(paths, key=lambda path: path.relative_to(root).as_posix())
@@ -92,12 +95,14 @@ def build(root: Path, directory: Path) -> Path:
             ) as archive,
         ):
             for path in source_files(root):
-                data = path.read_bytes().replace(b"\r\n", b"\n")
+                relative = path.relative_to(root).as_posix()
+                data = path.read_bytes()
+                if relative != README_BANNER:
+                    data = data.replace(b"\r\n", b"\n")
                 if private_path.search(data) or private_key.search(data):
                     raise ValueError(
                         f"Personal path or credential marker in {path.relative_to(root)}"
                     )
-                relative = path.relative_to(root).as_posix()
                 info = tarfile.TarInfo(f"{prefix}/{relative}")
                 info.size = len(data)
                 info.mode = 0o755 if relative == "tui/src/cli.ts" else 0o644
