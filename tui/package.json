@@ -1,7 +1,8 @@
 {
   "name": "oboro-loom",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
+  "license": "GPL-3.0-only",
   "type": "module",
   "bin": { "oboro-loom": "./src/cli.ts" },
   "engines": { "bun": ">=1.3.14" },

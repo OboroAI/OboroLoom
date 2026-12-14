@@ -65,7 +65,7 @@ def source_files(root: Path) -> list[Path]:
     paths = set(
         itertools.chain.from_iterable(root.glob(pattern) for pattern in patterns)
     )
-    paths.add(root / README_BANNER)
+    paths.update((root / README_BANNER, root / "LICENSE"))
     if any(path.is_symlink() or not path.is_file() for path in paths):
         raise ValueError("Unexpected link or directory in distribution inputs")
     return sorted(paths, key=lambda path: path.relative_to(root).as_posix())

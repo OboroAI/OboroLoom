@@ -16,5 +16,6 @@
 **/.cache/
 **/.runtime/
 **/node_modules/
+!LICENSE
 !licenses/*.txt
 !docs/*.md

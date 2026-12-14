@@ -2,11 +2,19 @@
 
 [Oboro Loom](../README.md) · [Documentation (RU)](README.md) · [Model revisions (RU)](MODELS.md#ревизии-и-условия-весов)
 
+## Project license
+
+Oboro Loom is free software. You can redistribute and modify its code under the [GNU General Public License, version 3 only](../LICENSE), as published by the Free Software Foundation. It comes without warranty, including any implied warranty of merchantability or fitness for a particular purpose.
+
+`SPDX-License-Identifier: GPL-3.0-only`
+
+This license applies to the Oboro Loom code. Recordings, model weights and third-party dependencies retain their own terms. The source archive includes no model weights.
+
 ## Studio and Navidrome
 
 The Discovery modules came from a Studio working copy outside Git history. They were absent from the [reviewed Navidrome revision](https://github.com/navidrome/navidrome/tree/1b46b9771229ee903d094968337d3e2efcfcbf20). The original review of selected modules and their internal imports found no copied Navidrome source files or third-party blocks with separate notices.
 
-**The extracted Discovery code has no assigned public license.** Before public distribution, the maintainers need to confirm rights to the Studio additions and choose a license. The bundled [GPL-3.0 text](../licenses/Studio-GPL-3.0.txt) covers the [upstream Navidrome codebase](https://github.com/navidrome/navidrome/blob/1b46b9771229ee903d094968337d3e2efcfcbf20/LICENSE).
+The [bundled Studio license](../licenses/Studio-GPL-3.0.txt) matches the [license at that Navidrome revision](https://github.com/navidrome/navidrome/blob/1b46b9771229ee903d094968337d3e2efcfcbf20/LICENSE). The Spotify integration retains its Studio attribution notices.
 
 | Loom component | Studio source and changes |
 | --- | --- |
@@ -22,6 +30,10 @@ The [CLAP and MERT loaders](../worker/oboro_worker/model_backends.py) use `weigh
 ## Recordings
 
 The [demo generator](../examples/demo/generate.mjs) synthesizes **Tide**, **Inlet** and **Relay** locally. The [demo notice](../examples/demo/NOTICE.md) covers those recordings and their metadata. The [open-audio manifest](../examples/demo/open-audio.json) lists the source, artist, attribution and license for each external recording.
+
+## Oboro models
+
+The planned integrations have separate model terms. See the [Oboro-CLAP-SBS terms](https://huggingface.co/oboro-ai/Oboro-CLAP-SBS#terms-of-use) and [Oboro-MERT-SBS terms](https://huggingface.co/oboro-ai/Oboro-MERT-SBS#terms-of-use) for details on the base models, adaptations and downloads.
 
 ## Dependencies and services
 

@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /var/lib/oboro /library /etc/oboro && chown node:node /var/lib/oboro
+COPY LICENSE ./
 COPY licenses ./licenses
 COPY docs ./docs
 COPY src ./src
